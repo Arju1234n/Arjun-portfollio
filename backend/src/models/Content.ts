@@ -35,12 +35,12 @@ export interface IStat extends Document {
 
 const heroSchema = new Schema<IHeroContent>(
   {
-    name:       { type: String, default: 'Arjun Kumar' },
-    tagline:    { type: String, default: 'Full-Stack Developer' },
-    roles:      { type: [String], default: ['Full-Stack Developer', 'MERN Specialist', 'Problem Solver', 'AI / ML Enthusiast'] },
+    name:       { type: String, default: 'Arjun Gond' },
+    tagline:    { type: String, default: 'Building the Future with Code & AI.' },
+    roles:      { type: [String], default: ['Software Engineer', 'Generative AI & Agents', 'Cloud & Full-Stack'] },
     bio:        { type: String, default: '' },
-    location:   { type: String, default: 'Arrah, Bihar, India' },
-    openToWork: { type: Boolean, default: true },
+    location:   { type: String, default: 'Bihar, India' },
+    openToWork: { type: Boolean, default: false },
     ctaButtons: { type: Schema.Types.Mixed, default: [] },
     stats:      { type: Schema.Types.Mixed, default: [] },
     socialLinks:{ type: Schema.Types.Mixed, default: [] },

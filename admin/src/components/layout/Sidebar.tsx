@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   LayoutDashboard, FolderKanban, User, LogOut,
   ChevronRight, X, PanelLeftClose, PanelLeftOpen,
+  Cpu, Briefcase, GraduationCap, Mail, Settings,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { useUIStore } from '@/store/uiStore';
@@ -13,10 +14,26 @@ import { toast } from 'sonner';
 
 const navSections = [
   {
-    label: 'Project Management',
+    label: 'Overview',
     items: [
-      { href: '/',             label: 'Dashboard',      icon: LayoutDashboard },
-      { href: '/projects',     label: 'Projects',       icon: FolderKanban    },
+      { href: '/',           label: 'Dashboard',  icon: LayoutDashboard },
+      { href: '/projects',   label: 'Projects',   icon: FolderKanban    },
+      { href: '/messages',   label: 'Messages',   icon: Mail            },
+    ],
+  },
+  {
+    label: 'Portfolio Content',
+    items: [
+      { href: '/profile',    label: 'Profile',    icon: User            },
+      { href: '/skills',     label: 'Skills',     icon: Cpu             },
+      { href: '/experience', label: 'Experience', icon: Briefcase       },
+      { href: '/education',  label: 'Education',  icon: GraduationCap   },
+    ],
+  },
+  {
+    label: 'System',
+    items: [
+      { href: '/settings',   label: 'Settings',   icon: Settings        },
     ],
   },
 ];

@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import helmet from 'helmet';
 import cors from 'cors';
 import morgan from 'morgan';
@@ -13,11 +14,29 @@ import router from './routes';
 
 const app = express();
 
+const allowedOrigins = Array.from(
+  new Set(
+    [
+      ...env.CORS_ORIGINS.split(','),
+      env.FRONTEND_URL,
+      env.ADMIN_URL,
+    ]
+      .map((o) => o.trim().replace(/\/$/, ''))
+      .filter(Boolean)
+  )
+);
+
 // Security
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(
   cors({
-    origin: env.CORS_ORIGINS.split(','),
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin.replace(/\/$/, ''))) {
+        callback(null, true);
+      } else {
+        callback(new Error(`Origin ${origin} not allowed by CORS`));
+      }
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
@@ -47,8 +66,10 @@ app.use('/api/v1', router);
 
 // Health check
 app.get('/health', (_req, res) => {
-  res.json({
-    status: 'ok',
+  const dbReady = mongoose.connection.readyState === 1;
+  res.status(dbReady ? 200 : 503).json({
+    status: dbReady ? 'ok' : 'degraded',
+    database: dbReady ? 'connected' : 'disconnected',
     uptime: process.uptime(),
     timestamp: new Date().toISOString(),
   });

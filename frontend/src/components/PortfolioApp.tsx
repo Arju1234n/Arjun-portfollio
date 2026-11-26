@@ -5,63 +5,62 @@ import Header           from './Header';
 import Hero             from './Hero';
 import About            from './About';
 import Experience       from './Experience';
+import Education        from './Education';
 import Projects         from './Projects';
 import Skills           from './Skills';
-import Stats            from './Stats';
 import Certifications   from './Certifications';
 import Resume           from './Resume';
 import Contact          from './Contact';
 import Footer           from './Footer';
 import { ThemeProvider } from './ThemeProvider';
-import ThemeScroll      from './ThemeScroll';
 import CommandPalette   from './CommandPalette';
 import ScrollProgress   from './ScrollProgress';
-import CursorTrail      from './CursorTrail';
 import SectionDots      from './SectionDots';
 import Toast            from './Toast';
+import SmoothScroll     from './animations/SmoothScroll';
+import { VfxProvider }  from './3d/VfxContext';
+import UniverseCanvas   from './3d/UniverseCanvas';
+import NexusIntro       from './Intro/NexusIntro';
+import { API_BASE_URL } from '@/lib/api';
 
 export default function PortfolioApp() {
   useEffect(() => {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-    fetch(
-      `${apiUrl}/api/v1/analytics/pageview`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path: '/', referrer: document.referrer }),
-      }
-    ).catch(() => {});
+    fetch(`${API_BASE_URL}/analytics/pageview`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: '/', referrer: document.referrer }),
+    }).catch(() => {});
   }, []);
 
   return (
     <ThemeProvider>
-      <div className="min-h-screen theme-transition">
-        {/* ── Global chrome ── */}
-        <ScrollProgress />
-        <CursorTrail />
-        <SectionDots />
-        <Toast />
+      <VfxProvider>
+        <NexusIntro />
+        <SmoothScroll />
+        <UniverseCanvas />
+        <div className="relative z-10 min-h-screen bg-transparent text-slate-100">
+          <ScrollProgress />
+          <SectionDots />
+          <Toast />
 
-        {/* ── Navigation ── */}
-        <Header />
-        <CommandPalette />
+          <Header />
+          <CommandPalette />
 
-        {/* ── Page sections ── */}
-        <main id="main-content">
-          <Hero />
-          <About />
-          <Experience />
-          <Projects />
-          <Skills />
-          <Stats />
-          <Certifications />
-          <Resume />
-          <Contact />
-        </main>
+          <main id="main-content">
+            <Hero />
+            <About />
+            <Experience />
+            <Projects />
+            <Skills />
+            <Education />
+            <Certifications />
+            <Resume />
+            <Contact />
+          </main>
 
-        <Footer />
-        <ThemeScroll />
-      </div>
+          <Footer />
+        </div>
+      </VfxProvider>
     </ThemeProvider>
   );
 }

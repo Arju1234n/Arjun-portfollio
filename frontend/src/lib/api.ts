@@ -1,24 +1,59 @@
 // src/lib/api.ts
-// Shared fetch helper for the portfolio frontend.
-// Reads NEXT_PUBLIC_API_URL (set in .env.local) and tolerates values with or
-// without /api/v1.
+// Shared client-side fetch helper for the portfolio frontend.
+// Never falls back to or exposes localhost URLs in production builds.
 
-const rawBase = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-const BASE = rawBase.replace(/\/$/, '').endsWith('/api/v1')
-  ? rawBase.replace(/\/$/, '')
-  : `${rawBase.replace(/\/$/, '')}/api/v1`;
+function normalizeApiBase(raw: string): string {
+  const clean = raw.trim().replace(/\/$/, '');
+  return clean.endsWith('/api/v1') ? clean : `${clean}/api/v1`;
+}
+
+function resolveClientApiBase(): string {
+  const configured = process.env.NEXT_PUBLIC_API_URL?.trim();
+  if (configured) {
+    return normalizeApiBase(configured);
+  }
+  if (process.env.NODE_ENV === 'development') {
+    return 'http://localhost:4000/api/v1';
+  }
+  // Matches root vercel.json rewrite `/api/backend(/.*)?` -> backend service
+  return '/api/backend/api/v1';
+}
+
+export const API_BASE_URL = resolveClientApiBase();
 
 export async function apiFetch<T>(path: string): Promise<T> {
-  const url = `${BASE}${path}`;
-  const res = await fetch(url, {
-    cache: 'no-store',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-  });
-  if (!res.ok) {
-    throw new Error(`API ${path} → ${res.status}`);
+  const url = `${API_BASE_URL}${path}`;
+  try {
+    const res = await fetch(url, {
+      cache: 'no-store',
+      signal:
+        typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+          ? AbortSignal.timeout(3500)
+          : undefined,
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+    if (!res.ok) {
+      throw new Error(`Unable to load data from server (HTTP ${res.status}).`);
+    }
+    const json = await res.json();
+    if (json && json.success === false) {
+      throw new Error(json.message || 'Server returned an unsuccessful response.');
+    }
+    return json.data as T;
+  } catch (err: unknown) {
+    if (err instanceof Error && err.name === 'TimeoutError') {
+      throw new Error('Request timed out while connecting to the portfolio API. Please retry.', {
+        cause: err,
+      });
+    }
+    if (err instanceof TypeError) {
+      throw new Error(
+        'Unable to connect to the portfolio backend right now. Please try again in a moment.',
+        { cause: err }
+      );
+    }
+    throw err;
   }
-  const json = await res.json();
-  return json.data as T;
 }

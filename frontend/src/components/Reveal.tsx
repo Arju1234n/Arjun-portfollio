@@ -1,7 +1,7 @@
 'use client';
 // src/components/Reveal.tsx
-// Scroll-reveal wrapper using IntersectionObserver.
-// Respects prefers-reduced-motion (shows content immediately if motion is reduced).
+// Scroll-reveal wrapper using IntersectionObserver with immediate viewport & fallback visibility.
+
 import { useEffect, useRef, useState } from 'react';
 
 export default function Reveal({
@@ -13,19 +13,11 @@ export default function Reveal({
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [show, setShow] = useState(false);
-  // Use a ref for reduced-motion so we avoid setState synchronously in the effect
-  const reducedMotionRef = useRef(false);
-  const [reducedMotion, setReducedMotion] = useState(() => {
-    // Safe SSR: default false; will be corrected in effect
-    return false;
-  });
+  const [reducedMotion, setReducedMotion] = useState(false);
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    reducedMotionRef.current = mq.matches;
-
     if (mq.matches) {
-      // Use queueMicrotask to defer the setState out of the synchronous effect body
       queueMicrotask(() => {
         setReducedMotion(true);
         setShow(true);
@@ -36,6 +28,12 @@ export default function Reveal({
     const el = ref.current;
     if (!el) return;
 
+    const rect = el.getBoundingClientRect();
+    if (rect.top < window.innerHeight + 120) {
+      queueMicrotask(() => setShow(true));
+      return;
+    }
+
     const obs = new IntersectionObserver(
       (entries) => {
         entries.forEach((e) => {
@@ -45,12 +43,11 @@ export default function Reveal({
           }
         });
       },
-      { threshold: 0.15 }
+      { threshold: 0.01, rootMargin: '120px 0px' }
     );
     obs.observe(el);
 
     const onMotionChange = (e: MediaQueryListEvent) => {
-      reducedMotionRef.current = e.matches;
       if (e.matches) {
         setReducedMotion(true);
         setShow(true);

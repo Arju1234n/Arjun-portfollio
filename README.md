@@ -1,20 +1,21 @@
-# 🚀 ArjunOS Portfolio
+# Arjun Gond — 3D Full-Stack Developer Portfolio
 
-A modern, full-stack portfolio website with backend API and admin panel for dynamic content management.
+A production-ready, immersive 3D personal portfolio monorepo for **Arjun Gond** (Software Engineering, Generative AI, AI Agents & Cloud Technologies).
 
 ![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=next.js)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?logo=typescript)
+![Three.js](https://img.shields.io/badge/Three.js-R3F-000000?logo=three.js)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue?logo=typescript)
 ![Node.js](https://img.shields.io/badge/Node.js-20-green?logo=node.js)
 ![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-green?logo=mongodb)
 
 ## 📋 Overview
 
-A production-ready portfolio system consisting of three main applications:
+Three independent applications inside one npm workspace monorepo:
 
-- **Frontend**: Next.js 15 portfolio website with SSR
-- **Backend**: Express.js REST API with MongoDB
-- **Admin**: Lightweight CMS for project management
+- **Frontend (`frontend/`)**: Next.js 15 + React Three Fiber 3D portfolio with Lenis smooth scroll, cosmic midnight-blue design system, and WebGL/reduced-motion fallbacks.
+- **Backend (`backend/`)**: Express.js + TypeScript REST API (`/api/v1`) with MongoDB/Mongoose, JWT + refresh token rotation (`RefreshToken` model), Zod validation, Cloudinary uploads, and Swagger docs.
+- **Admin (`admin/`)**: Protected Next.js CMS dashboard for managing Projects, Profile, Skills, Experience, Education, Messages, and Settings.
 
 ## ✨ Features
 

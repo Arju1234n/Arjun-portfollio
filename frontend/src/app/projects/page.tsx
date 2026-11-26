@@ -6,8 +6,8 @@ import { serverApi } from '@/lib/serverApi';
 import type { ApiProject } from '@/hooks/usePortfolioData';
 
 export const metadata: Metadata = {
-  title: 'Projects | Arjun Kumar',
-  description: 'Explore my portfolio of full-stack web applications and software projects.',
+  title: 'Projects | Arjun Gond',
+  description: 'Explore software engineering, Generative AI, and full-stack projects by Arjun Gond.',
 };
 
 export const dynamic = 'force-dynamic';

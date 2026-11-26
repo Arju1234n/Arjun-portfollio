@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, ExternalLink, Github, Search, Star } from 'lucide-react';
+import { BookOpen, ExternalLink, Github, Search, Star, ArrowLeft, RefreshCw } from 'lucide-react';
 import type { ApiProject } from '@/hooks/usePortfolioData';
 import { apiFetch } from '@/lib/api';
 
@@ -74,28 +74,38 @@ export default function ProjectDirectory({ projects: initialProjects, error: ini
   const [tech, setTech] = useState('');
   const [page, setPage] = useState(1);
 
+  const refreshProjects = async () => {
+    try {
+      const nextProjects = await apiFetch<ApiProject[]>('/projects?status=published&limit=100');
+      setProjects(nextProjects);
+      setError(null);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to load projects');
+    }
+  };
+
   useEffect(() => {
     let cancelled = false;
 
-    const refreshProjects = async () => {
+    const sync = async () => {
       try {
         const nextProjects = await apiFetch<ApiProject[]>('/projects?status=published&limit=100');
         if (!cancelled) {
           setProjects(nextProjects);
           setError(null);
         }
-      } catch (err: any) {
-        if (!cancelled) setError(err?.message ?? 'Failed to load projects');
+      } catch (err: unknown) {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load projects');
       }
     };
 
-    const interval = window.setInterval(refreshProjects, 30000);
-    window.addEventListener('focus', refreshProjects);
+    const interval = window.setInterval(sync, 30000);
+    window.addEventListener('focus', sync);
 
     return () => {
       cancelled = true;
       window.clearInterval(interval);
-      window.removeEventListener('focus', refreshProjects);
+      window.removeEventListener('focus', sync);
     };
   }, []);
 
@@ -126,6 +136,9 @@ export default function ProjectDirectory({ projects: initialProjects, error: ini
       <section className="section-pad">
         <div className="container-lg">
           <div className="mb-10">
+            <Link href="/" className="inline-flex items-center gap-1.5 text-xs font-mono text-sky-400 hover:text-sky-300 mb-4">
+              <ArrowLeft size={14} /> Back to Portfolio
+            </Link>
             <p className="section-eyebrow mb-3">Projects</p>
             <h1 className="text-4xl md:text-6xl font-bold tracking-tight" style={{ color: 'var(--text-1)' }}>Built work, shipped cleanly</h1>
             <p className="mt-4 max-w-2xl text-base" style={{ color: 'var(--text-2)' }}>
@@ -155,9 +168,14 @@ export default function ProjectDirectory({ projects: initialProjects, error: ini
           </div>
 
           {error && (
-            <div className="surface p-5 mb-8" role="alert">
-              <p className="font-semibold" style={{ color: 'var(--red)' }}>Unable to load projects</p>
-              <p className="text-sm mt-1" style={{ color: 'var(--text-3)' }}>{error}</p>
+            <div className="surface p-5 mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4" role="alert">
+              <div>
+                <p className="font-semibold" style={{ color: 'var(--red)' }}>Unable to load projects</p>
+                <p className="text-sm mt-1" style={{ color: 'var(--text-3)' }}>{error}</p>
+              </div>
+              <button type="button" onClick={refreshProjects} className="btn-ghost text-xs inline-flex items-center gap-1.5 self-start sm:self-auto">
+                <RefreshCw size={13} /> Retry
+              </button>
             </div>
           )}
 

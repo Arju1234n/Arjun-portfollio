@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { BookOpen, ExternalLink, Github } from 'lucide-react';
+import { ArrowLeft, BookOpen, ExternalLink, Github } from 'lucide-react';
 import { serverApi } from '@/lib/serverApi';
 import type { ApiProject } from '@/hooks/usePortfolioData';
 
@@ -53,6 +54,9 @@ export default async function ProjectDetailsPage({ params }: PageProps) {
     <main className="min-h-screen bg-[var(--bg)]">
       <section className="section-pad">
         <div className="container-lg">
+          <Link href="/projects" className="inline-flex items-center gap-1.5 text-xs font-mono text-sky-400 hover:text-sky-300 mb-6">
+            <ArrowLeft size={14} /> All Projects
+          </Link>
           <div className="grid lg:grid-cols-[1fr_320px] gap-8 items-start">
             <div>
               <p className="section-eyebrow mb-3">{project.category}</p>

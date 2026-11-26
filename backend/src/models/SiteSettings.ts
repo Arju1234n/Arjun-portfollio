@@ -33,7 +33,7 @@ export interface ISiteSettings extends Document {
 const siteSettingsSchema = new Schema<ISiteSettings>(
   {
     seo: {
-      metaTitle:       { type: String, default: 'Arjun Kumar — Full-Stack Developer' },
+      metaTitle:       { type: String, default: 'Arjun Gond — Software Engineer & AI Developer' },
       metaDescription: { type: String, default: '' },
       keywords:        { type: [String], default: [] },
       ogImage:         { type: String },
@@ -50,7 +50,7 @@ const siteSettingsSchema = new Schema<ISiteSettings>(
     },
     navigation: { type: Schema.Types.Mixed, default: [] },
     footer: {
-      copyright:    { type: String, default: `© ${new Date().getFullYear()} Arjun Kumar` },
+      copyright:    { type: String, default: `© ${new Date().getFullYear()} Arjun Gond` },
       quickLinks:   { type: Schema.Types.Mixed, default: [] },
       socialLinks:  { type: Schema.Types.Mixed, default: [] },
       contactEmail: { type: String, default: '' },

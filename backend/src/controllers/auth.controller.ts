@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import { env } from '../config/env';
 import { User } from '../models/User';
+import { RefreshToken } from '../models/RefreshToken';
 import { ActivityLog } from '../models/ActivityLog';
 import { AppError } from '../middleware/error';
 
@@ -17,6 +18,21 @@ function signAccessToken(id: string, email: string, role: string) {
 function signRefreshToken(id: string, version: number) {
   return jwt.sign({ id, version }, env.JWT_REFRESH_SECRET, {
     expiresIn: env.JWT_REFRESH_EXPIRES_IN as any,
+  });
+}
+
+function hashToken(token: string) {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+async function storeRefreshToken(userId: string, token: string, req: Request) {
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  await RefreshToken.create({
+    userId,
+    tokenHash: hashToken(token),
+    expiresAt,
+    createdByIp: req.ip ?? '',
+    userAgent: req.get('user-agent') ?? '',
   });
 }
 
@@ -67,6 +83,7 @@ export async function login(req: Request, res: Response, next: NextFunction) {
 
     const accessToken = signAccessToken(user.id, user.email, user.role);
     const refreshToken = signRefreshToken(user.id, user.refreshTokenVersion);
+    await storeRefreshToken(user.id, refreshToken, req);
 
     if (rememberMe) setRefreshCookie(res, refreshToken);
 
@@ -96,11 +113,27 @@ export async function refresh(req: Request, res: Response, next: NextFunction) {
     if (user.refreshTokenVersion !== payload.version)
       throw new AppError('Token revoked', 401);
 
+    const tokenHash = hashToken(token);
+    const existing = await RefreshToken.findOne({ tokenHash });
+    if (existing?.revokedAt) {
+      // Refresh token reuse detected — revoke all active tokens for this user
+      await RefreshToken.updateMany({ userId: user.id, revokedAt: { $exists: false } }, { revokedAt: new Date() });
+      throw new AppError('Refresh token reuse detected', 401);
+    }
+
     const accessToken = signAccessToken(user.id, user.email, user.role);
     const newRefresh  = signRefreshToken(user.id, user.refreshTokenVersion);
+    const newHash = hashToken(newRefresh);
+
+    if (existing) {
+      existing.revokedAt = new Date();
+      existing.replacedByHash = newHash;
+      await existing.save();
+    }
+    await storeRefreshToken(user.id, newRefresh, req);
 
     setRefreshCookie(res, newRefresh);
-    res.json({ success: true, data: { accessToken } });
+    res.json({ success: true, data: { accessToken, refreshToken: newRefresh } });
   } catch (err) { next(err); }
 }
 
@@ -108,8 +141,12 @@ export async function refresh(req: Request, res: Response, next: NextFunction) {
 export async function logout(req: Request, res: Response, next: NextFunction) {
   try {
     if (req.user) {
-      // Rotate version to invalidate all existing refresh tokens
+      // Rotate version & revoke stored refresh tokens
       await User.findByIdAndUpdate(req.user.id, { $inc: { refreshTokenVersion: 1 } });
+      await RefreshToken.updateMany(
+        { userId: req.user.id, revokedAt: { $exists: false } },
+        { revokedAt: new Date() }
+      );
       await logActivity(req.user.id, 'LOGOUT', req);
     }
     res.clearCookie('refreshToken', { path: '/api/v1/auth/refresh' });

@@ -1,6 +1,6 @@
 // src/data/socials.ts
 // Single source of truth for social links.
-// Used by: Contact, Footer
+// Used by: Hero, Contact, Footer
 import { Github, Linkedin, Twitter, Mail } from 'lucide-react';
 
 export const SOCIAL_LINKS = [
@@ -15,8 +15,8 @@ export const SOCIAL_LINKS = [
     icon: Linkedin,
   },
   {
-    name: 'Twitter',
-    url: 'https://twitter.com/', // Update with your Twitter handle
+    name: 'X',
+    url: 'https://x.com/ArjunGondDev',
     icon: Twitter,
   },
   {

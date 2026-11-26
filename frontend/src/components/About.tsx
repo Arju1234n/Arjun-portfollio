@@ -1,212 +1,191 @@
 'use client';
 // src/components/About.tsx
-// Apple-style Bento Grid layout.
-// Data fetched live from backend API — bio, timeline, careerGoals, learningJourney.
+// NEXUS Personal Identity Interface — holographic panels & journey chronology.
 
-import React from 'react';
+import React, { useState } from 'react';
+import { GraduationCap, Code2, Bot, Cloud, MapPin, Cpu, Layers } from 'lucide-react';
 import Reveal from './Reveal';
-import SpotlightCard from './ui/SpotlightCard';
-import { GraduationCap, Code2, Zap, Heart, Coffee, MapPin, Sparkles } from 'lucide-react';
+import NexusSectionHeader from './ui/NexusSectionHeader';
+import NexusHudPanel from './ui/NexusHudPanel';
 import { useAbout } from '@/hooks/usePortfolioData';
+
+const FOCUS_TABS = [
+  {
+    id: 'overview',
+    label: 'Identity',
+    summary:
+      'Final-year Computer Science & Engineering student at Government Engineering College, Bhojpur (2023–2027). Focused on full-stack web engineering, Generative AI systems, and cloud-ready backends.',
+    highlights: [
+      'Full-Stack Web Engineering (Next.js, React, TypeScript, Node.js)',
+      'Backend Architecture, REST APIs & MongoDB Schema Design',
+      'Generative AI, RAG Pipelines, Embeddings & AI Agents',
+    ],
+  },
+  {
+    id: 'interests',
+    label: 'GenAI & Cloud',
+    summary:
+      'Exploring how Large Language Models, retrieval-augmented pipelines, and Model Context Protocol (MCP) tools integrate cleanly with reliable backend services and containerized cloud infrastructure.',
+    highlights: [
+      'LLM Tool Calling & Multi-Step AI Agent Workflows',
+      'Vector Search, Semantic Embeddings & Grounded RAG',
+      'Docker, CI/CD Pipelines & Cloud Deployment (AWS)',
+    ],
+  },
+] as const;
 
 export default function About() {
   const { data: about } = useAbout();
+  const [activeTab, setActiveTab] = useState<'overview' | 'interests'>('overview');
 
-  /* Parse learningJourney string into array items */
-  const learningItems: string[] = about.learningJourney
-    ? about.learningJourney.split(',').map((s) => s.trim()).filter(Boolean)
-    : ['System Design & Scalability', 'AI Integration with MERN', 'Cloud & DevOps basics', 'TypeScript patterns'];
-
-  /* Timeline — backend stores { year, event }, frontend used { year, title, body } */
   const timeline = about.timeline?.length
     ? about.timeline
     : [
-        { year: '2021', event: 'Started with HTML, CSS & JavaScript. Built first static websites.' },
-        { year: '2023', event: 'Enrolled in B.Tech CSE. Joined coding clubs, started MERN development.' },
-        { year: 'Jun 2025', event: 'Professional MERN training at CDAC Patna. Shipped Hospital Management System.' },
-        { year: 'Now', event: 'Crafting production apps, learning system design, AI integration, and cloud patterns.' },
+        {
+          year: '2023',
+          event:
+            'Began B.Tech in Computer Science & Engineering at Government Engineering College, Bhojpur (2023–2027).',
+        },
+        {
+          year: '2024',
+          event:
+            'Built full-stack web applications and REST APIs using React, Node.js, Express.js, and MongoDB.',
+        },
+        {
+          year: '2025',
+          event:
+            'Completed MERN Stack Training at CDAC Patna and collaborated on a Hospital Management System capstone.',
+        },
+        {
+          year: 'Now',
+          event:
+            'Final-year CSE student engineering AI-powered products with LLMs, RAG, AI Agents, and Cloud & DevOps.',
+        },
       ];
 
-  const goalText = about.careerGoals || 'Long-term goal: Senior SDE at a top tech company.';
+  const normalizedBio =
+    about.bio &&
+    !about.bio.includes('2nd-year') &&
+    !about.bio.includes('Arjun Kumar')
+      ? about.bio
+      : '';
+
+  const currentTab = FOCUS_TABS.find((t) => t.id === activeTab) ?? FOCUS_TABS[0];
 
   return (
-    <section id="about" className="section-pad bg-[var(--bg)]">
+    <section id="about" className="section-pad bg-transparent relative">
       <div className="container-lg">
+        <NexusSectionHeader
+          index="02"
+          tag="IDENTITY INTERFACE"
+          title="Engineering Ideas Into"
+          accentWord="Real-World Products."
+          rightSlot={
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 border border-cyan-500/25 bg-[#030712]/70 font-mono text-[11px] text-cyan-300">
+              <Cpu size={13} className="text-cyan-400" />
+              <span>B.TECH CSE // 2023–2027</span>
+            </div>
+          }
+        />
 
-        {/* Section label */}
-        <Reveal>
-          <div className="flex items-center gap-3 mb-10">
-            <span className="section-eyebrow">01</span>
-            <span className="w-5 h-px" style={{ background: 'var(--border-2)' }} />
-            <span className="section-eyebrow">About</span>
-          </div>
-        </Reveal>
-
-        {/* ── Bento grid ── */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-
-          {/* ─── Cell 1 (large): Bio ─── */}
-          <Reveal className="md:col-span-2">
-            <SpotlightCard className="bento-cell h-full p-8">
-              <h2
-                className="text-3xl md:text-4xl font-bold tracking-tight mb-5"
-                style={{ color: 'var(--text-1)', lineHeight: '1.15' }}
-              >
-                Building for the web,<br />
-                <span style={{ color: 'var(--accent)' }}>one layer at a time.</span>
-              </h2>
-
-              <div className="space-y-3 text-base leading-relaxed" style={{ color: 'var(--text-2)' }}>
-                {about.bio
-                  ? about.bio.split('\n').filter(Boolean).map((para, i) => (
-                      <p key={i}>{para}</p>
-                    ))
-                  : (
-                    <>
-                      <p>
-                        Hi, I&apos;m <span style={{ color: 'var(--text-1)', fontWeight: 600 }}>Arjun Kumar</span> — a 2nd-year
-                        Computer Science student at Government Engineering College, Bhojpur.
-                        I specialise in building modern, full-stack web applications with the{' '}
-                        <span style={{ color: 'var(--accent)' }}>MERN stack</span>.
-                      </p>
-                      <p>
-                        I enjoy solving real-world problems through code and regularly sharpen my{' '}
-                        <span style={{ color: 'var(--accent)' }}>DSA</span> skills. My work spans from
-                        hospital systems to AI-powered shopping carts — always focused on clean architecture
-                        and real user value.
-                      </p>
-                    </>
-                  )
-                }
-              </div>
-
-              {/* Quick facts */}
-              <div className="flex flex-wrap gap-2 mt-6">
-                {[
-                  { Icon: GraduationCap, text: 'B.Tech CSE 2023–2027' },
-                  { Icon: MapPin,        text: 'Arrah, Bihar' },
-                  { Icon: Code2,         text: 'MERN Stack' },
-                  { Icon: Heart,         text: 'Gym & Startups' },
-                  { Icon: Coffee,        text: 'Best ideas with coffee' },
-                ].map(({ Icon, text }) => (
-                  <span
-                    key={text}
-                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border"
-                    style={{
-                      background: 'var(--surface-2)',
-                      borderColor: 'var(--border)',
-                      color: 'var(--text-2)',
-                    }}
-                  >
-                    <Icon size={11} style={{ color: 'var(--accent)' }} aria-hidden="true" />
-                    {text}
-                  </span>
-                ))}
-              </div>
-            </SpotlightCard>
-          </Reveal>
-
-          {/* ─── Cell 2: Identity card ─── */}
+        <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-5 items-stretch">
+          {/* Left Holographic Identity Interface */}
           <Reveal>
-            <SpotlightCard
-              className="bento-cell h-full p-6 flex flex-col gap-5"
-              style={{ minHeight: '280px' }}
-            >
-              {/* Avatar */}
-              <div className="flex flex-col items-center text-center gap-3">
-                <div
-                  className="w-20 h-20 rounded-2xl overflow-hidden"
-                  style={{ boxShadow: '0 0 0 3px var(--surface), 0 0 0 5px var(--border)' }}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src="/arjun.jpg"
-                    alt="Arjun Kumar"
-                    className="w-full h-full object-cover"
-                    loading="lazy"
-                  />
-                </div>
-                <div>
-                  <p className="font-bold text-base" style={{ color: 'var(--text-1)' }}>
-                    Arjun Kumar
-                  </p>
-                  <p className="text-xs mt-0.5" style={{ color: 'var(--text-3)' }}>
-                    Full-Stack Developer
-                  </p>
-                </div>
-                <span
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold"
-                  style={{ background: 'var(--green-bg)', color: 'var(--green)' }}
-                >
-                  <span
-                    className="w-1.5 h-1.5 rounded-full"
-                    style={{ background: 'var(--green)' }}
-                  />
-                  Open to work
-                </span>
-              </div>
+            <NexusHudPanel label="IDENTITY_CORE // ARJUN GOND" className="h-full flex flex-col">
+              <div className="p-6 sm:p-8 flex flex-col justify-between gap-6 h-full">
+                <div className="space-y-5">
+                  {/* Interactive Holographic Mode Switcher */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {FOCUS_TABS.map((tab) => {
+                      const selected = activeTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setActiveTab(tab.id)}
+                          className={`px-3.5 py-1.5 font-mono text-xs uppercase tracking-wider border transition-all cursor-pointer ${
+                            selected
+                              ? 'border-cyan-400 bg-cyan-400/15 text-cyan-200 shadow-[0_0_16px_rgba(56,189,248,0.2)]'
+                              : 'border-cyan-500/20 bg-slate-950/50 text-slate-400 hover:text-cyan-200 hover:border-cyan-400/40'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      );
+                    })}
+                  </div>
 
-              {/* Divider */}
-              <div style={{ borderTop: '1px solid var(--border)' }} />
+                  <div className="space-y-3 text-sm sm:text-base leading-relaxed text-slate-300">
+                    {activeTab === 'overview' && normalizedBio ? (
+                      normalizedBio
+                        .split('\n')
+                        .filter(Boolean)
+                        .map((para, i) => <p key={i}>{para}</p>)
+                    ) : (
+                      <p>{currentTab.summary}</p>
+                    )}
+                  </div>
 
-              {/* Links */}
-              <div className="flex flex-col gap-2">
-                {[
-                  { label: 'Contact me', href: '#contact', primary: true },
-                  { label: 'View Resume', href: '#resume', primary: false },
-                ].map(({ label, href, primary }) => (
-                  <a
-                    key={label}
-                    href={href}
-                    className={primary ? 'btn-primary text-sm py-2 justify-center' : 'btn-ghost text-sm py-2 justify-center'}
-                    onClick={e => {
-                      e.preventDefault();
-                      document.querySelector(href)?.scrollIntoView({ behavior: 'smooth' });
-                    }}
-                  >
-                    {label}
-                  </a>
-                ))}
+                  <ul className="space-y-2.5 pt-2">
+                    {currentTab.highlights.map((item) => (
+                      <li
+                        key={item}
+                        className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-200 border border-cyan-500/15 bg-cyan-950/15 px-3.5 py-2.5"
+                      >
+                        <Layers size={14} className="text-cyan-400 mt-0.5 flex-shrink-0" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* Telemetry chips */}
+                <div className="flex flex-wrap gap-2 pt-4 border-t border-cyan-500/15">
+                  {[
+                    { Icon: GraduationCap, text: 'Final-Year B.Tech CSE' },
+                    { Icon: Code2, text: 'Full-Stack Development' },
+                    { Icon: Bot, text: 'Generative AI & Agents' },
+                    { Icon: Cloud, text: 'Cloud & DevOps' },
+                    { Icon: MapPin, text: 'Bihar, India' },
+                  ].map(({ Icon, text }) => (
+                    <span
+                      key={text}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 border border-cyan-500/20 bg-[#050b18]/80 font-mono text-[11px] text-cyan-200/90"
+                    >
+                      <Icon size={12} className="text-cyan-400" aria-hidden="true" />
+                      {text}
+                    </span>
+                  ))}
+                </div>
               </div>
-            </SpotlightCard>
+            </NexusHudPanel>
           </Reveal>
 
-          {/* ─── Cell 3: Journey timeline ─── */}
-          <Reveal className="md:col-span-2">
-            <SpotlightCard className="bento-cell p-8">
-              <div className="flex items-center gap-2 mb-6">
-                <Zap size={14} style={{ color: 'var(--accent)' }} aria-hidden="true" />
-                <p className="text-xs font-semibold tracking-widest uppercase" style={{ color: 'var(--text-3)' }}>
-                  My Journey
-                </p>
-              </div>
-
-              <div
-                className="relative pl-5"
-                style={{ borderLeft: '1px solid var(--border)' }}
-              >
-                <div className="space-y-6">
+          {/* Right Holographic Chronology */}
+          <Reveal>
+            <NexusHudPanel label="CHRONOLOGY // DEV_TIMELINE" className="h-full">
+              <div className="p-6 sm:p-8">
+                <div className="relative pl-6 border-l border-cyan-500/30 space-y-6">
                   {timeline.map(({ year, event }, idx) => {
                     const isCurrent = idx === timeline.length - 1;
                     return (
-                      <div key={year} className="relative">
-                        {/* Timeline dot */}
+                      <div key={`${year}-${idx}`} className="relative group">
                         <span
-                          className="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full border-2"
-                          style={{
-                            background: isCurrent ? 'var(--accent)' : 'var(--surface)',
-                            borderColor: isCurrent ? 'var(--accent)' : 'var(--border-2)',
-                          }}
                           aria-hidden="true"
+                          className="absolute -left-[29px] top-1 w-2.5 h-2.5 rotate-45 border transition-all"
+                          style={{
+                            background: isCurrent ? '#38bdf8' : '#030712',
+                            borderColor: isCurrent ? '#7dd3fc' : 'rgba(56,189,248,0.45)',
+                            boxShadow: isCurrent ? '0 0 12px rgba(56,189,248,0.8)' : 'none',
+                          }}
                         />
-
-                        <p
-                          className="text-[10px] font-mono font-semibold tracking-widest uppercase mb-0.5"
-                          style={{ color: 'var(--accent)', fontFamily: 'var(--font-mono, monospace)' }}
-                        >
-                          {year}
-                        </p>
-                        <p className="text-sm leading-relaxed" style={{ color: 'var(--text-3)' }}>
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="font-mono text-[11px] tracking-[0.22em] uppercase text-cyan-400">
+                            {year}
+                          </span>
+                          <span className="h-px flex-1 bg-cyan-500/15" />
+                        </div>
+                        <p className="text-sm leading-relaxed text-slate-300 group-hover:text-white transition-colors">
                           {event}
                         </p>
                       </div>
@@ -214,47 +193,8 @@ export default function About() {
                   })}
                 </div>
               </div>
-            </SpotlightCard>
+            </NexusHudPanel>
           </Reveal>
-
-          {/* ─── Cell 4: Currently learning ─── */}
-          <Reveal>
-            <SpotlightCard
-              className="bento-cell p-6 flex flex-col gap-4"
-              style={{ minHeight: '280px' }}
-            >
-              <div className="flex items-center gap-2">
-                <Sparkles size={14} style={{ color: 'var(--accent)' }} aria-hidden="true" />
-                <p className="text-xs font-semibold tracking-widest uppercase" style={{ color: 'var(--text-3)' }}>
-                  Currently exploring
-                </p>
-              </div>
-
-              <div className="space-y-2.5 flex-1">
-                {learningItems.map((item, i) => (
-                  <div
-                    key={item}
-                    className="flex items-center gap-2.5 p-2.5 rounded-lg text-sm font-medium"
-                    style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}
-                  >
-                    <span
-                      className="w-1.5 h-1.5 rounded-full flex-shrink-0"
-                      style={{
-                        background: i === 0 ? 'var(--accent)' : 'var(--border-2)',
-                        boxShadow: i === 0 ? '0 0 6px var(--accent)' : 'none',
-                      }}
-                    />
-                    {item}
-                  </div>
-                ))}
-              </div>
-
-              <p className="text-xs" style={{ color: 'var(--text-3)' }}>
-                {goalText}
-              </p>
-            </SpotlightCard>
-          </Reveal>
-
         </div>
       </div>
     </section>

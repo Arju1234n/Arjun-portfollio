@@ -1,26 +1,54 @@
 // src/lib/serverApi.ts
-// Server-side API fetching utilities for Next.js Server Components
+// Server-side API fetching utilities for Next.js Server Components.
+// Never falls back to localhost in production.
 
-const rawApiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-const API_BASE = rawApiBase.replace(/\/$/, '').endsWith('/api/v1')
-  ? rawApiBase.replace(/\/$/, '')
-  : `${rawApiBase.replace(/\/$/, '')}/api/v1`;
+import type {
+  ApiAbout,
+  ApiCertification,
+  ApiExperience,
+  ApiHero,
+  ApiProject,
+  ApiResume,
+  ApiSkill,
+  ApiSkillCategory,
+  ApiStat,
+} from '@/hooks/usePortfolioData';
+
+function resolveServerApiBase(): string | null {
+  const configured = (process.env.API_URL || process.env.NEXT_PUBLIC_API_URL)?.trim();
+  if (configured) {
+    const clean = configured.replace(/\/$/, '');
+    return clean.endsWith('/api/v1') ? clean : `${clean}/api/v1`;
+  }
+  if (process.env.NODE_ENV === 'development') {
+    return 'http://localhost:4000/api/v1';
+  }
+  return null;
+}
 
 interface ApiResponse<T> {
   success: boolean;
   data: T;
-  meta?: any;
+  meta?: unknown;
 }
 
 export async function serverFetch<T>(
   path: string,
   options: RequestInit = {}
-): Promise<T | any> {
-  const url = `${API_BASE}${path}`;
+): Promise<T> {
+  const base = resolveServerApiBase();
+  if (!base) {
+    throw new Error('Portfolio API URL is not configured.');
+  }
 
+  const url = `${base}${path}`;
   const res = await fetch(url, {
     ...options,
     cache: 'no-store',
+    signal:
+      typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+        ? AbortSignal.timeout(8000)
+        : undefined,
     headers: {
       'Content-Type': 'application/json',
       ...options.headers,
@@ -28,24 +56,23 @@ export async function serverFetch<T>(
   });
 
   if (!res.ok) {
-    throw new Error(`API ${path} → ${res.status}`);
+    throw new Error(`Unable to fetch portfolio data (HTTP ${res.status}).`);
   }
 
   const json: ApiResponse<T> = await res.json();
   return json.data;
 }
 
-// Specific server-side fetchers
 export const serverApi = {
-  getProjects: async () => serverFetch('/projects?status=published&limit=100'),
-  getFeaturedProjects: async () => serverFetch('/projects/featured'),
-  getProjectBySlug: async (slug: string) => serverFetch(`/projects/slug/${slug}`),
-  getHero: async () => serverFetch('/hero'),
-  getAbout: async () => serverFetch('/about'),
-  getExperience: async () => serverFetch('/experience'),
-  getSkills: async () => serverFetch('/skills'),
-  getSkillCategories: async () => serverFetch('/skills/categories'),
-  getCertifications: async () => serverFetch('/certifications'),
-  getStats: async () => serverFetch('/stats'),
-  getResume: async () => serverFetch('/resume'),
+  getProjects: async () => serverFetch<ApiProject[]>('/projects?status=published&limit=100'),
+  getFeaturedProjects: async () => serverFetch<ApiProject[]>('/projects/featured'),
+  getProjectBySlug: async (slug: string) => serverFetch<ApiProject>(`/projects/slug/${slug}`),
+  getHero: async () => serverFetch<ApiHero>('/hero'),
+  getAbout: async () => serverFetch<ApiAbout>('/about'),
+  getExperience: async () => serverFetch<ApiExperience[]>('/experience'),
+  getSkills: async () => serverFetch<ApiSkill[]>('/skills'),
+  getSkillCategories: async () => serverFetch<ApiSkillCategory[]>('/skills/categories'),
+  getCertifications: async () => serverFetch<ApiCertification[]>('/certifications'),
+  getStats: async () => serverFetch<ApiStat[]>('/stats'),
+  getResume: async () => serverFetch<ApiResume[]>('/resume'),
 };

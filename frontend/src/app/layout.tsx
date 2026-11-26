@@ -1,12 +1,19 @@
 // src/app/layout.tsx
 import type { Metadata, Viewport } from 'next';
-import { Inter, JetBrains_Mono } from 'next/font/google';
+import { Inter, JetBrains_Mono, Space_Grotesk } from 'next/font/google';
 import './globals.css';
 
 const inter = Inter({
   subsets: ['latin'],
   variable: '--font-inter',
   display: 'swap',
+});
+
+const spaceGrotesk = Space_Grotesk({
+  subsets: ['latin'],
+  variable: '--font-display',
+  display: 'swap',
+  weight: ['500', '600', '700'],
 });
 
 const jetbrainsMono = JetBrains_Mono({
@@ -19,40 +26,40 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL('https://arjunkumargond.dev'),
   title: {
-    default: 'Arjun Kumar — Full-Stack Developer',
-    template: '%s | Arjun Kumar',
+    default: 'Arjun Gond — Software Engineer & AI Developer',
+    template: '%s | Arjun Gond',
   },
   description:
-    'Portfolio of Arjun Kumar, B.Tech CSE student at GEC Bhojpur (2023–2027). MERN Stack Developer specialising in React, Node.js, and scalable web applications.',
+    'Portfolio of Arjun Gond, B.Tech Computer Science Engineering student at Government Engineering College, Bhojpur. Focused on Software Engineering, Generative AI, AI Agents, and Cloud Technologies.',
   keywords: [
-    'Arjun Kumar',
+    'Arjun Gond',
+    'Software Engineer',
     'Full Stack Developer',
-    'MERN Stack Developer',
-    'React Developer',
-    'Node.js Developer',
-    'SmartCart AI',
-    'Hospital Management System',
+    'Generative AI',
+    'AI Agents',
+    'Cloud Engineering',
+    'Next.js',
+    'TypeScript',
+    'React Three Fiber',
     'GEC Bhojpur',
-    'Bihar',
-    'India',
     'Portfolio',
   ],
-  authors: [{ name: 'Arjun Kumar', url: 'https://github.com/Arju1234n' }],
-  creator: 'Arjun Kumar',
+  authors: [{ name: 'Arjun Gond', url: 'https://github.com/Arju1234n' }],
+  creator: 'Arjun Gond',
   openGraph: {
     type: 'website',
     locale: 'en_IN',
     url: 'https://arjunkumargond.dev',
-    title: 'Arjun Kumar — Full-Stack Developer',
+    title: 'Arjun Gond — Building the Future with Code & AI',
     description:
-      'B.Tech CSE student building production-grade MERN apps. Check out SmartCart AI, Loan Approval Platform, Hospital Management System, and more.',
-    siteName: 'Arjun Kumar — Portfolio',
-    images: [{ url: '/arjun.jpg', width: 800, height: 800, alt: 'Arjun Kumar' }],
+      'Computer Science Engineering student passionate about Software Engineering, Generative AI, AI Agents, and Cloud Technologies.',
+    siteName: 'Arjun Gond — Portfolio',
+    images: [{ url: '/arjun.jpg', width: 800, height: 800, alt: 'Arjun Gond' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Arjun Kumar — Full-Stack Developer',
-    description: 'MERN Stack Developer & AI enthusiast from Bihar, India.',
+    title: 'Arjun Gond — Building the Future with Code & AI',
+    description: 'Software Engineering, Generative AI & Cloud Technologies.',
     images: ['/arjun.jpg'],
   },
   robots: {
@@ -80,7 +87,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`}>
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -93,8 +100,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   if (manual && (saved === 'light' || saved === 'dark')) {
                     theme = saved;
                   } else {
-                    var h = new Date().getHours();
-                    theme = (h >= 19 || h < 7) ? 'dark' : 'light';
+                    theme = 'dark';
                   }
                   if (theme === 'dark') document.documentElement.classList.add('dark');
                 } catch(e) {}

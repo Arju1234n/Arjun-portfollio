@@ -1,30 +1,23 @@
 'use client';
 // src/components/Header.tsx
-// Linear / Vercel–style floating navigation.
-// Transparent at top → glass pill on scroll.
+// Floating glassmorphic navigation:
+// Home | About | Experience | Projects | Skills | Certifications | Resume | Contact
 
 import { useState, useEffect, useCallback } from 'react';
 import { Menu, X, Command } from 'lucide-react';
-import { ThemeToggle } from './ThemeProvider';
 import { NAV_ITEMS } from '@/data/navigation';
-
-const VISIBLE_ITEMS = NAV_ITEMS.filter(
-  (i) => !['home', 'stats', 'certifications', 'resume'].includes(i.id)
-);
 
 export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [scrolled, setScrolled]  = useState(false);
-  const [activeId, setActiveId]  = useState('home');
+  const [scrolled, setScrolled] = useState(false);
+  const [activeId, setActiveId] = useState('home');
 
-  /* ── Scroll state ── */
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 48);
+    const onScroll = () => setScrolled(window.scrollY > 40);
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  /* ── Active section tracking ── */
   useEffect(() => {
     const ids = NAV_ITEMS.map((i) => i.id);
     const observers: IntersectionObserver[] = [];
@@ -33,8 +26,10 @@ export default function Header() {
       const el = document.getElementById(id);
       if (!el) return;
       const obs = new IntersectionObserver(
-        ([entry]) => { if (entry.isIntersecting) setActiveId(id); },
-        { threshold: 0.35 }
+        ([entry]) => {
+          if (entry.isIntersecting) setActiveId(id);
+        },
+        { threshold: 0.25 }
       );
       obs.observe(el);
       observers.push(obs);
@@ -43,7 +38,6 @@ export default function Header() {
     return () => observers.forEach((o) => o.disconnect());
   }, []);
 
-  /* ── Close menu on outside click ── */
   useEffect(() => {
     if (!menuOpen) return;
     const close = (e: MouseEvent) => {
@@ -68,135 +62,104 @@ export default function Header() {
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 flex justify-center pt-4 px-4 pointer-events-none">
-      {/* Skip link */}
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-4 focus:z-[200] focus:px-4 focus:py-2 focus:rounded-lg focus:text-sm focus:font-medium focus:pointer-events-auto"
-        style={{ background: 'var(--accent)', color: '#fff' }}
+        style={{ background: 'var(--accent)', color: '#05070e' }}
       >
         Skip to main content
       </a>
 
-      {/* Nav pill */}
       <nav
         aria-label="Main navigation"
         className={`
-          pointer-events-auto w-full max-w-3xl flex items-center justify-between
-          px-4 h-12 rounded-full border
-          transition-all duration-300
+          pointer-events-auto w-full max-w-5xl flex items-center justify-between
+          px-3.5 h-12 rounded-full border transition-all duration-300
           ${scrolled
-            ? 'bg-[var(--surface)]/85 dark:bg-[var(--surface)]/85 backdrop-blur-xl border-[var(--border)] shadow-[var(--shadow)]'
-            : 'bg-[var(--surface)]/60 backdrop-blur-md border-[var(--border)]/60'
-          }
+            ? 'bg-slate-950/80 backdrop-blur-2xl border-slate-700/60 shadow-[0_8px_32px_rgba(0,0,0,0.6)]'
+            : 'bg-slate-950/45 backdrop-blur-xl border-slate-800/60'}
         `}
       >
-        {/* Logo */}
+        {/* Brand */}
         <button
           onClick={() => scrollTo('#home')}
-          className="flex items-center gap-2.5 flex-shrink-0 focus:outline-none"
+          className="flex items-center gap-2 flex-shrink-0 focus:outline-none cursor-pointer"
           aria-label="Go to top"
         >
           <div
-            className="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold text-white flex-shrink-0"
-            style={{ background: 'var(--accent)' }}
+            className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-slate-950 flex-shrink-0"
+            style={{ background: 'linear-gradient(135deg, #38bdf8, #8b5cf6)' }}
           >
-            AK
+            AG
           </div>
-          <span
-            className="hidden sm:block text-sm font-semibold tracking-tight"
-            style={{ color: 'var(--text-1)' }}
-          >
-            Arjun Kumar
+          <span className="hidden lg:block text-sm font-semibold tracking-tight text-slate-100">
+            Arjun Gond
           </span>
         </button>
 
-        {/* Desktop nav links */}
+        {/* Desktop Links */}
         <div className="hidden md:flex items-center gap-0.5">
-          {VISIBLE_ITEMS.map((item) => {
+          {NAV_ITEMS.map((item) => {
             const isActive = activeId === item.id;
             return (
               <button
                 key={item.id}
                 onClick={() => scrollTo(item.href)}
-                className={`
-                  relative px-3 py-1.5 rounded-full text-sm font-medium
-                  transition-all duration-200 focus:outline-none focus-visible:ring-2
-                  ${isActive
-                    ? 'text-[var(--text-1)]'
-                    : 'text-[var(--text-3)] hover:text-[var(--text-2)]'
-                  }
-                `}
-                aria-current={isActive ? 'page' : undefined}
+                className={`px-2.5 py-1.5 rounded-full text-xs font-medium transition-all duration-200 cursor-pointer ${
+                  isActive
+                    ? 'bg-sky-400/15 text-sky-300 border border-sky-400/30'
+                    : 'text-slate-300 hover:text-white hover:bg-white/5 border border-transparent'
+                }`}
               >
-                {isActive && (
-                  <span
-                    className="absolute inset-0 rounded-full"
-                    style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}
-                  />
-                )}
-                <span className="relative">{item.label}</span>
+                {item.label}
               </button>
             );
           })}
         </div>
 
-        {/* Right controls */}
-        <div className="flex items-center gap-1">
-          {/* ⌘K */}
+        {/* Right Actions */}
+        <div className="flex items-center gap-2">
           <button
             onClick={openCmd}
-            className="hidden lg:flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium border transition-all duration-150 focus:outline-none"
-            style={{
-              color: 'var(--text-3)',
-              borderColor: 'var(--border)',
-              background: 'transparent',
-            }}
-            title="Open command palette"
-            aria-label="Open Command Palette"
+            aria-label="Open command palette"
+            className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-mono border border-slate-700/70 bg-slate-900/70 text-slate-300 hover:border-sky-400/50 transition-colors cursor-pointer"
           >
             <Command size={11} />
             <span>K</span>
           </button>
 
-          <ThemeToggle />
-
-          {/* Mobile hamburger */}
           <button
-            className="md:hidden p-1.5 rounded-lg transition-all duration-150 focus:outline-none"
-            style={{ color: 'var(--text-2)' }}
             onClick={() => setMenuOpen((o) => !o)}
-            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-            aria-expanded={menuOpen}
+            aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            className="md:hidden p-2 rounded-full text-slate-200 hover:bg-white/10 transition-colors cursor-pointer"
           >
             {menuOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
         </div>
       </nav>
 
-      {/* Mobile drawer */}
+      {/* Mobile Drawer */}
       {menuOpen && (
-        <div
-          id="mobile-menu"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Mobile navigation"
-          className="pointer-events-auto absolute top-[68px] left-4 right-4 rounded-2xl border shadow-xl overflow-hidden animate-scale-in"
-          style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-        >
-          <div className="p-3 space-y-0.5">
-            {NAV_ITEMS.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => scrollTo(item.href)}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-left transition-colors duration-150"
-                style={{ color: activeId === item.id ? 'var(--accent)' : 'var(--text-2)' }}
-                onMouseEnter={e => (e.currentTarget.style.background = 'var(--surface-2)')}
-                onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
-              >
-                <item.icon size={15} aria-hidden="true" />
-                {item.label}
-              </button>
-            ))}
+        <div className="md:hidden pointer-events-auto absolute top-18 left-4 right-4 rounded-2xl border border-slate-700/60 bg-slate-950/92 backdrop-blur-2xl p-3 shadow-2xl">
+          <div className="grid grid-cols-2 gap-1.5">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeId === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => scrollTo(item.href)}
+                  className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-medium transition-all cursor-pointer ${
+                    isActive
+                      ? 'bg-sky-400/15 text-sky-300 border border-sky-400/30'
+                      : 'text-slate-300 hover:bg-white/5 border border-transparent'
+                  }`}
+                >
+                  <Icon size={14} />
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

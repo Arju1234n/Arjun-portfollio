@@ -1,6 +1,8 @@
 import axios from 'axios';
 
-const rawApiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
+const rawApiUrl =
+  process.env.NEXT_PUBLIC_API_URL?.trim() ||
+  (process.env.NODE_ENV === 'development' ? 'http://localhost:4000/api/v1' : '/api/backend/api/v1');
 const API_URL = rawApiUrl.replace(/\/$/, '').endsWith('/api/v1')
   ? rawApiUrl.replace(/\/$/, '')
   : `${rawApiUrl.replace(/\/$/, '')}/api/v1`;

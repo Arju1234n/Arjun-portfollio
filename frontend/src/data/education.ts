@@ -7,31 +7,24 @@ export interface Education {
   location: string;
   period: string;
   description: string;
-  achievements: string[];
   relevantCourses: string[];
-  color: string;
 }
 
 export const EDUCATION_DATA: Education[] = [
   {
     id: 'gec-bhojpur',
-    degree: 'Bachelor of Technology in Computer Science',
+    degree: 'B.Tech — Computer Science & Engineering',
     institution: 'Government Engineering College, Bhojpur',
-    location: 'Bhojpur, India',
-    period: '2023 – 2027',
+    location: 'Bhojpur, Bihar, India',
+    period: '2023–2027',
     description:
-      'Comprehensive study of computer science fundamentals including algorithms, data structures, software engineering, and computer systems.',
-    achievements: [
-      'Web Development Lead',
-      'Active member of Coding Club',
-      'Participated in various coding competitions',
-    ],
+      'Final-year undergraduate Computer Science & Engineering program focused on software engineering fundamentals, algorithms, systems, and database management.',
     relevantCourses: [
       'Data Structures & Algorithms',
       'Database Management Systems',
+      'Operating Systems',
+      'Computer Networks',
       'Software Engineering',
-      'MERN Stack Development',
     ],
-    color: 'from-purple-500 to-pink-500',
   },
 ];

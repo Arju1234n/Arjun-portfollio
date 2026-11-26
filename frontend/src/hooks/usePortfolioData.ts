@@ -5,7 +5,7 @@
 // Components keep small fallback data so they render immediately while the API
 // call completes. Project data itself stays API-only.
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
 
 // Re-export for convenience
@@ -17,6 +17,11 @@ function useFetch<T>(path: string, fallback: T, options: { refreshMs?: number } 
   const [data, setData] = useState<T>(fallback);
   const [loading, setLoad] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+
+  const refetch = useCallback(() => {
+    setReloadTick((t) => t + 1);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -52,9 +57,9 @@ function useFetch<T>(path: string, fallback: T, options: { refreshMs?: number } 
       window.removeEventListener('focus', onFocus);
       if (interval) window.clearInterval(interval);
     };
-  }, [options.refreshMs, path]);
+  }, [options.refreshMs, path, reloadTick]);
 
-  return { data, loading, error };
+  return { data, loading, error, refetch };
 }
 
 // ─── API types (mirrors backend models) ──────────────────────────────────────
@@ -163,53 +168,84 @@ export interface ApiResume {
   uploadedAt?: string;
 }
 
+export interface ApiProfile {
+  name: string;
+  headline: string;
+  bio: string;
+  avatar?: string;
+  location?: string;
+  available?: boolean;
+  resumeUrl?: string;
+  socials?: {
+    github?: string;
+    linkedin?: string;
+    twitter?: string;
+    email?: string;
+  };
+}
+
+export interface ApiEducation {
+  _id: string;
+  degree: string;
+  institution: string;
+  location: string;
+  startDate: string;
+  endDate?: string;
+  current: boolean;
+  description: string;
+  achievements?: string[];
+  relevantCourses?: string[];
+}
+
 // ─── Fallback data (mirrors src/data/ static files) ──────────────────────────
 
 const HERO_FALLBACK: ApiHero = {
-  name: 'Arjun Kumar',
-  tagline: 'Full-Stack Developer',
-  roles: ['Full-Stack Developer', 'MERN Specialist', 'Problem Solver', 'AI / ML Enthusiast'],
-  bio: "B.Tech CSE student at GEC Bhojpur (2023–2027), building production-grade web apps with the MERN stack.",
-  location: 'Arrah, Bihar, India',
-  openToWork: true,
+  name: 'Arjun Gond',
+  tagline: 'Building the Future with Code & AI.',
+  roles: ['Software Engineer', 'Generative AI & Agents', 'Cloud & Full-Stack'],
+  bio: "I'm a Computer Science Engineering student passionate about Software Engineering, Generative AI and Cloud Technologies. I enjoy turning ideas into real-world products.",
+  location: 'Bihar, India',
+  openToWork: false,
   stats: [
-    { value: '3+', label: 'Projects shipped' },
-    { value: '12+', label: 'Technologies' },
-    { value: '2+', label: 'Years coding' },
+    { value: '4+', label: 'Featured Systems' },
+    { value: 'AI + Cloud', label: 'Core Focus' },
+    { value: 'B.Tech CSE', label: 'GEC Bhojpur' },
   ],
   terminalLines: [],
 };
 
 const ABOUT_FALLBACK: ApiAbout = {
-  bio: "Hi, I'm Arjun Kumar — a 2nd-year Computer Science student at Government Engineering College, Bhojpur. I specialise in building modern, full-stack web applications with the MERN stack.",
+  bio: "Hi, I'm Arjun Gond — a final-year Computer Science Engineering student at Government Engineering College, Bhojpur (2023–2027), building full-stack web products, Generative AI systems, AI Agents, and cloud deployments.",
   technicalPhilosophy: '',
-  careerGoals: 'Long-term goal: Senior SDE at a top tech company.',
-  learningJourney: 'System Design & Scalability, AI Integration with MERN, Cloud & DevOps basics, TypeScript patterns',
+  careerGoals: 'Building scalable software systems, Generative AI products, and reliable cloud deployments.',
+  learningJourney: 'Generative AI & AI Agents (RAG, MCP), Cloud & DevOps (AWS, Docker, CI/CD), Distributed Systems & REST APIs, TypeScript & Next.js',
   timeline: [
-    { year: '2021', event: 'Started with HTML, CSS & JavaScript. Built first static websites.' },
-    { year: '2023', event: 'Enrolled in B.Tech CSE. Joined coding clubs, started MERN development.' },
-    { year: 'Jun 2025', event: 'Professional MERN training at CDAC Patna. Shipped Hospital Management System.' },
-    { year: 'Now', event: 'Crafting production apps, learning system design, AI integration, and cloud patterns.' },
+    { year: '2023', event: 'Started B.Tech in Computer Science Engineering at Government Engineering College, Bhojpur.' },
+    { year: '2024', event: 'Built full-stack web applications using React, Node.js, Express, and MongoDB.' },
+    { year: 'Jun 2025', event: 'Completed MERN Stack Training at CDAC Patna and delivered Hospital Management System capstone.' },
+    { year: 'Now', event: 'Final-year CSE student engineering AI-native applications, LLM/RAG workflows, and cloud deployments.' },
   ],
 };
 
 const EXPERIENCE_FALLBACK: ApiExperience[] = [
   {
     _id: 'cdac-mern',
-    company: 'Centre for Development of Advanced Computing (CDAC) Patna',
-    position: 'MERN Stack Training',
-    location: 'India',
+    company: 'CDAC Patna',
+    position: 'MERN Stack Training & Capstone Project',
+    location: 'Patna, India',
     startDate: 'June 2025',
     endDate: 'July 2025',
     current: false,
-    description: 'Completed professional training in MERN Stack (MongoDB, Express.js, React.js, Node.js).',
+    description:
+      'Completed hands-on MERN Stack training and collaborated on a Hospital Management System as a capstone project.',
     achievements: [
-      'Built Hospital Management System as a capstone project',
-      'Implemented user authentication, dashboard, and appointment scheduling',
-      'Gained practical experience in RESTful API design and Git collaboration',
+      'Developed backend APIs using Node.js and Express.js.',
+      'Implemented authentication and role-based access.',
+      'Worked with MongoDB for application data management.',
+      'Collaborated on dashboard and appointment-management features.',
     ],
-    techStack: ['MongoDB', 'Express.js', 'React.js', 'Node.js', 'RESTful API', 'Git'],
-    color: 'from-blue-500 to-cyan-500',
+    techStack: ['MongoDB', 'Express.js', 'React', 'Node.js', 'REST APIs', 'Authentication & RBAC', 'Git'],
+    color: 'from-sky-500 to-violet-500',
     displayOrder: 0,
   },
 ];
@@ -221,12 +257,28 @@ const SKILL_FALLBACK: ApiSkill[] = [];
 const CERTIFICATION_FALLBACK: ApiCertification[] = [];
 const STAT_FALLBACK: ApiStat[] = [];
 const RESUME_FALLBACK: ApiResume[] = [];
+const EDUCATION_FALLBACK: ApiEducation[] = [];
+const PROFILE_FALLBACK: ApiProfile = {
+  name: 'Arjun Gond',
+  headline: 'Building the Future with Code & AI.',
+  bio: "I'm a Computer Science Engineering student passionate about Software Engineering, Generative AI and Cloud Technologies. I enjoy turning ideas into real-world products.",
+  location: 'Bihar, India',
+  available: false,
+  socials: {
+    github: 'https://github.com/Arju1234n',
+    linkedin: 'https://www.linkedin.com/in/arjun-k-35990b21b/',
+    twitter: 'https://x.com/ArjunGondDev',
+    email: 'kumararjun5230@gmail.com',
+  },
+};
 
 // ─── Exported hooks ───────────────────────────────────────────────────────────
 
+export function useProfile()        { return useFetch<ApiProfile>('/profile', PROFILE_FALLBACK); }
 export function useHero()           { return useFetch<ApiHero>('/hero', HERO_FALLBACK); }
 export function useAbout()          { return useFetch<ApiAbout>('/about', ABOUT_FALLBACK); }
 export function useExperience()     { return useFetch<ApiExperience[]>('/experience', EXPERIENCE_FALLBACK); }
+export function useEducation()      { return useFetch<ApiEducation[]>('/education', EDUCATION_FALLBACK); }
 export function useProjects()        { return useFetch<ApiProject[]>('/projects?status=published&limit=100', PROJECT_FALLBACK, { refreshMs: 30000 }); }
 export function useFeaturedProjects(){ return useFetch<ApiProject[]>('/projects/featured', PROJECT_FALLBACK, { refreshMs: 30000 }); }
 export function useSkillCategories(){ return useFetch<ApiSkillCategory[]>('/skills/categories', SKILL_CATEGORY_FALLBACK); }

@@ -1,89 +1,69 @@
 // src/data/skills.ts
-// Structured skill data with individual skill entries (not comma-separated strings).
-// Used by: Skills component
+// Deduplicated verified technical skills across 6 core categories.
 
 export interface SkillCategory {
   id: string;
   title: string;
-  emoji: string;
-  ariaLabel: string;
-  items: string[];
   color: string;
+  items: string[];
 }
+
+export const SKILL_DESCRIPTIONS: Record<string, string> = {
+  React: 'Component-driven UI architecture, hooks, state management, and performance optimization.',
+  'Next.js': 'App Router, SSR/RSC, API routes, metadata SEO, and production optimization.',
+  JavaScript: 'Modern ES2024+, async concurrency, DOM/Web APIs, and browser performance.',
+  TypeScript: 'Strict type safety, generics, discriminated unions, and shared monorepo contracts.',
+  'Node.js': 'Event-driven backend services, streams, authentication, and scalable API servers.',
+  'Express.js': 'Modular REST routing, middleware pipelines, rate limiting, and error handling.',
+  'REST APIs': 'Versioned API design, Swagger/OpenAPI docs, pagination, and secure validation.',
+  MongoDB: 'Schema modeling, indexing, aggregation pipelines, and Mongoose ODM.',
+  LLMs: 'Prompt engineering, structured outputs, tool calling, and model evaluation.',
+  RAG: 'Retrieval-Augmented Generation pipelines with chunking, reranking, and grounding.',
+  Embeddings: 'Semantic vector representations for hybrid search and context retrieval.',
+  'Vector Databases': 'Similarity indexing, metadata filtering, and low-latency vector retrieval.',
+  'AI Agents': 'Autonomous multi-step tool-using agents with memory and planning loops.',
+  MCP: 'Model Context Protocol servers and tool integrations for AI-native workflows.',
+  AWS: 'Cloud compute, storage, IAM security, and scalable deployment patterns.',
+  Docker: 'Containerized microservices, multi-stage builds, and reproducible environments.',
+  'CI/CD': 'Automated linting, typechecking, testing, and deployment pipelines.',
+  'C++': 'Data structures, algorithms, competitive programming, and systems fundamentals.',
+};
 
 export const SKILLS_DATA: SkillCategory[] = [
   {
     id: 'frontend',
     title: 'Frontend',
-    emoji: '🧠',
-    ariaLabel: 'Frontend Skills',
-    items: [
-      'HTML5 & CSS3',
-      'JavaScript (ES6+)',
-      'React.js',
-      'Redux',
-      'Tailwind CSS',
-      'Responsive UI Design',
-      'Framer Motion Animations',
-    ],
-    color: 'from-pink-500 to-purple-500',
+    color: '#38bdf8',
+    items: ['React', 'Next.js', 'JavaScript', 'TypeScript'],
   },
   {
     id: 'backend',
     title: 'Backend',
-    emoji: '⚙️',
-    ariaLabel: 'Backend Skills',
-    items: [
-      'Node.js',
-      'Express.js',
-      'RESTful APIs',
-      'JWT Authentication',
-      'MongoDB',
-      'Mongoose ORM',
-    ],
-    color: 'from-blue-500 to-cyan-500',
+    color: '#60a5fa',
+    items: ['Node.js', 'Express.js', 'REST APIs'],
   },
   {
-    id: 'dsa',
-    title: 'Programming & DSA',
-    emoji: '🧩',
-    ariaLabel: 'Programming and Data Structures',
-    items: [
-      'C & C++',
-      'Java',
-      'JavaScript',
-      'Data Structures & Algorithms',
-      'Competitive Programming',
-      'CodeChef & LeetCode',
-    ],
-    color: 'from-green-500 to-emerald-500',
+    id: 'database',
+    title: 'Database',
+    color: '#34d399',
+    items: ['MongoDB'],
   },
   {
-    id: 'tools',
-    title: 'Tools & Technologies',
-    emoji: '☁️',
-    ariaLabel: 'Tools and Technologies',
-    items: [
-      'Git & GitHub',
-      'VS Code',
-      'Postman',
-      'Vercel & Render',
-      'MongoDB Atlas',
-      'Linux & CLI',
-    ],
-    color: 'from-yellow-500 to-orange-500',
+    id: 'ai',
+    title: 'AI Engineering',
+    color: '#8b5cf6',
+    items: ['LLMs', 'RAG', 'Embeddings', 'Vector Databases', 'AI Agents', 'MCP'],
   },
   {
-    id: 'interests',
-    title: 'Additional Interests',
-    emoji: '🤖',
-    ariaLabel: 'Additional Interests',
-    items: [
-      'AI Integration with MERN Stack',
-      'System Design & Scalability',
-      'Hackathons',
-      'Open Source Contributions',
-    ],
-    color: 'from-purple-500 to-pink-500',
+    id: 'cloud',
+    title: 'Cloud & DevOps',
+    color: '#a78bfa',
+    items: ['AWS', 'Docker', 'CI/CD'],
+  },
+  {
+    id: 'programming',
+    title: 'Programming',
+    color: '#22d3ee',
+    items: ['C++'],
   },
 ];

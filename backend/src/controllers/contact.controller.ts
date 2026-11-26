@@ -7,10 +7,10 @@ import { env } from '../config/env';
 /** POST /contact  (public — from portfolio form) */
 export async function submitContact(req: Request, res: Response, next: NextFunction) {
   try {
-    const { name, email, subject, message } = req.body;
+    const { name, email, subject, projectType, budget, timeline, message } = req.body;
     if (!name || !email || !message) throw new AppError('name, email and message are required', 400);
 
-    const msg = await ContactMessage.create({ name, email, subject, message });
+    const msg = await ContactMessage.create({ name, email, subject, projectType, budget, timeline, message });
 
     // Notify admin via email (skip if Resend not configured)
     if (!env.RESEND_API_KEY.startsWith('re_your')) {
@@ -21,6 +21,9 @@ export async function submitContact(req: Request, res: Response, next: NextFunct
           subject: `[Portfolio] New message from ${name}`,
           html: `<p><strong>From:</strong> ${name} &lt;${email}&gt;</p>
                  <p><strong>Subject:</strong> ${subject ?? '—'}</p>
+                 ${projectType ? `<p><strong>Project Type:</strong> ${projectType}</p>` : ''}
+                 ${budget ? `<p><strong>Budget:</strong> ${budget}</p>` : ''}
+                 ${timeline ? `<p><strong>Timeline:</strong> ${timeline}</p>` : ''}
                  <hr/>
                  <p>${message.replace(/\n/g, '<br/>')}</p>`,
         });
@@ -78,7 +81,7 @@ export async function replyMessage(req: Request, res: Response, next: NextFuncti
         from:    env.EMAIL_FROM,
         to:      msg.email,
         subject: `Re: ${msg.subject ?? 'Your message'}`,
-        html:    `<p>Hi ${msg.name},</p>${replyBody}<br/><br/><p>— Arjun Kumar</p>`,
+        html:    `<p>Hi ${msg.name},</p>${replyBody}<br/><br/><p>— Arjun Gond</p>`,
       });
     }
 

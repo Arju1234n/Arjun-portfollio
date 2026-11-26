@@ -11,7 +11,7 @@ const envSchema = z.object({
   JWT_REFRESH_SECRET: z.string().min(1),
   JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
-  ADMIN_NAME: z.string().default('Arjun Kumar'),
+  ADMIN_NAME: z.string().default('Arjun Gond'),
   ADMIN_EMAIL: z.string().email(),
   ADMIN_PASSWORD: z.string().min(8),
   CLOUDINARY_CLOUD_NAME: z.string().min(1),

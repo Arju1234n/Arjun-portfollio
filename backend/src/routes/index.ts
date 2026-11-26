@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import mongoose from 'mongoose';
 import { authenticate, authorize } from '../middleware/auth';
 import { contactLimiter } from '../middleware/rateLimiter';
 
@@ -12,15 +13,29 @@ import * as contact    from '../controllers/contact.controller';
 import * as media      from '../controllers/media.controller';
 import * as blog       from '../controllers/blog.controller';
 import * as analytics  from '../controllers/analytics.controller';
+import * as profile    from '../controllers/profile.controller';
 
 const router = Router();
+
+// ── Health
+router.get('/health', (_req, res) => {
+  const dbReady = mongoose.connection.readyState === 1;
+  res.status(dbReady ? 200 : 503).json({
+    success: dbReady,
+    status: dbReady ? 'ok' : 'degraded',
+    database: dbReady ? 'connected' : 'disconnected',
+    timestamp: new Date().toISOString(),
+  });
+});
 
 // ── Auth
 router.use('/auth', authRoutes);
 
 // ── Public endpoints (no auth required)
 router.post('/contact',              contactLimiter, contact.submitContact);
+router.post('/messages',             contactLimiter, contact.submitContact);
 router.post('/analytics/pageview',   analytics.trackPageView);
+router.get('/profile',               profile.getProfile);
 router.get('/projects',              projects.listProjects);
 router.get('/projects/featured',     projects.listFeaturedProjects);
 router.get('/projects/slug/:slug',   projects.getPublishedProjectBySlug);
@@ -46,6 +61,7 @@ router.use(authenticate);
 // Projects (write)
 router.post('/projects',             authorize('admin','super_admin'), projects.createProject);
 router.post('/projects/reorder',     authorize('admin','super_admin'), projects.reorderProjects);
+router.patch('/projects/reorder',    authorize('admin','super_admin'), projects.reorderProjects);
 router.get('/projects/:id',          projects.getProject);
 router.put('/projects/:id',          authorize('admin','super_admin','editor'), projects.replaceProject);
 router.patch('/projects/:id',        authorize('admin','super_admin','editor'), projects.updateProject);
@@ -56,12 +72,14 @@ router.post('/projects/:id/cover-image', authorize('admin','super_admin','editor
 router.post('/projects/:id/gallery-images', authorize('admin','super_admin','editor'), projects.uploadGalleryMiddleware, projects.uploadGalleryImages);
 router.delete('/projects/:id',       authorize('admin','super_admin'), projects.deleteProject);
 
-// Content (write)
+// Profile & Content (write)
+router.put('/profile',               authorize('admin','super_admin'), profile.updateProfile);
 router.patch('/hero',                authorize('admin','super_admin'), content.updateHero);
 router.patch('/about',               authorize('admin','super_admin'), content.updateAbout);
 
 router.post('/experience',           authorize('admin','super_admin'), content.createExperience);
 router.post('/experience/reorder',   authorize('admin','super_admin'), content.reorderExperience);
+router.put('/experience/:id',        authorize('admin','super_admin','editor'), content.updateExperience);
 router.patch('/experience/:id',      authorize('admin','super_admin','editor'), content.updateExperience);
 router.delete('/experience/:id',     authorize('admin','super_admin'), content.deleteExperience);
 
@@ -71,10 +89,12 @@ router.delete('/skills/categories/:id', authorize('admin','super_admin'), conten
 
 router.post('/skills',               authorize('admin','super_admin','editor'), content.createSkill);
 router.post('/skills/reorder',       authorize('admin','super_admin'), content.reorderSkills);
+router.put('/skills/:id',            authorize('admin','super_admin','editor'), content.updateSkill);
 router.patch('/skills/:id',          authorize('admin','super_admin','editor'), content.updateSkill);
 router.delete('/skills/:id',         authorize('admin','super_admin'), content.deleteSkill);
 
 router.post('/education',            authorize('admin','super_admin'), content.createEducation);
+router.put('/education/:id',         authorize('admin','super_admin','editor'), content.updateEducation);
 router.patch('/education/:id',       authorize('admin','super_admin','editor'), content.updateEducation);
 router.delete('/education/:id',      authorize('admin','super_admin'), content.deleteEducation);
 
@@ -92,7 +112,10 @@ router.post('/blog',                 authorize('admin','super_admin','editor'), 
 router.patch('/blog/:id',            authorize('admin','super_admin','editor'), blog.updatePost);
 router.delete('/blog/:id',           authorize('admin','super_admin'), blog.deletePost);
 
-// Contact (admin)
+// Contact / Messages (admin)
+router.get('/messages',                          authorize('admin','super_admin'), contact.listMessages);
+router.patch('/messages/:id/read',               authorize('admin','super_admin'), contact.markRead);
+router.delete('/messages/:id',                   authorize('admin','super_admin'), contact.deleteMessage);
 router.get('/contact/messages/export',           authorize('admin','super_admin'), contact.exportMessages);
 router.get('/contact/messages',                  authorize('admin','super_admin'), contact.listMessages);
 router.patch('/contact/messages/:id/read',       authorize('admin','super_admin'), contact.markRead);

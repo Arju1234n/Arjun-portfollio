@@ -1,7 +1,7 @@
 'use client';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { FolderKanban, Plus, Star, FileText, Eye } from 'lucide-react';
+import { FolderKanban, Plus, Star, FileText, Eye, Mail } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import api from '@/lib/api';
@@ -58,10 +58,14 @@ export default function DashboardPage() {
     queryFn: () => api.get('/projects', { params: { limit: 50 } }).then(r => r.data.data),
   });
 
+  const { data: messages = [] } = useQuery({
+    queryKey: ['messages'],
+    queryFn: () => api.get('/messages').then(r => r.data.data ?? []),
+  });
+
   const allProjects = projects ?? [];
   const publishedProjects = allProjects.filter((p: any) => p.status === 'published');
   const draftProjects = allProjects.filter((p: any) => p.status === 'draft');
-  const featuredProjects = allProjects.filter((p: any) => p.featured);
   const recentProjects = [...allProjects].sort((a: any, b: any) => 
     new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   ).slice(0, 5);
@@ -70,7 +74,7 @@ export default function DashboardPage() {
     { label: 'Total Projects', value: allProjects.length, icon: FolderKanban, color: '#8b5cf6', href: '/projects' },
     { label: 'Published', value: publishedProjects.length, icon: Eye, color: '#22c55e', href: '/projects' },
     { label: 'Drafts', value: draftProjects.length, icon: FileText, color: '#f59e0b', href: '/projects' },
-    { label: 'Featured', value: featuredProjects.length, icon: Star, color: '#ef4444', href: '/projects' },
+    { label: 'Messages', value: messages.length, icon: Mail, color: '#38bdf8', href: '/messages' },
   ];
 
   return (
