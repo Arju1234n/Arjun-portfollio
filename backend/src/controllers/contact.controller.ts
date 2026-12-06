@@ -20,8 +20,8 @@ export async function submitContact(req: Request, res: Response, next: NextFunct
     const { name, email, subject, projectType, budget, timeline, message } = parsed.data;
     const msg = await ContactMessage.create({ name, email, subject, projectType, budget, timeline, message });
 
-    // Notify admin via email (skip if Resend not configured)
-    if (!env.RESEND_API_KEY.startsWith('re_your')) {
+    // Notify admin via email (skip if Resend or recipient email is not configured)
+    if (resendClient && env.ADMIN_EMAIL_NOTIFY) {
       try {
         await resendClient.emails.send({
           from: env.EMAIL_FROM,
@@ -84,7 +84,7 @@ export async function replyMessage(req: Request, res: Response, next: NextFuncti
     const msg = await ContactMessage.findById(req.params.id);
     if (!msg) throw new AppError('Message not found', 404);
 
-    if (!env.RESEND_API_KEY.startsWith('re_your')) {
+    if (resendClient) {
       await resendClient.emails.send({
         from:    env.EMAIL_FROM,
         to:      msg.email,

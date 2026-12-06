@@ -8,13 +8,15 @@ import type { CloudinaryUploadResult } from '../types';
 
 export const UPLOADS_ROOT = path.resolve(process.cwd(), 'uploads');
 
-/** Configure Cloudinary SDK with credentials from env */
-cloudinaryV2.config({
-  cloud_name: env.CLOUDINARY_CLOUD_NAME,
-  api_key: env.CLOUDINARY_API_KEY,
-  api_secret: env.CLOUDINARY_API_SECRET,
-  secure: true,
-});
+/** Configure Cloudinary SDK only when real credentials are supplied */
+if (isCloudinaryConfigured()) {
+  cloudinaryV2.config({
+    cloud_name: env.CLOUDINARY_CLOUD_NAME,
+    api_key: env.CLOUDINARY_API_KEY,
+    api_secret: env.CLOUDINARY_API_SECRET,
+    secure: true,
+  });
+}
 
 export { cloudinaryV2 };
 
