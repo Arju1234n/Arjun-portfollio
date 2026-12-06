@@ -1,10 +1,11 @@
 'use client';
 // src/components/Skills.tsx
-// Interactive 3D technology universe + clickable skill inspector.
+// 05. Technical Skills — Interactive 3D technology constellation + 3D tilt HUD category matrix.
 
 import React, { useMemo, useState } from 'react';
-import Reveal from './Reveal';
-import SpotlightCard from './ui/SpotlightCard';
+import { Cpu } from 'lucide-react';
+import NexusSectionHeader from './ui/NexusSectionHeader';
+import NexusHudPanel from './ui/NexusHudPanel';
 import SkillsOrbitCanvas, { type SkillNode } from './3d/SkillsOrbitCanvas';
 import { SKILLS_DATA, SKILL_DESCRIPTIONS } from '@/data/skills';
 import { useSkills, useSkillCategories } from '@/hooks/usePortfolioData';
@@ -63,82 +64,90 @@ export default function Skills() {
   }, [categories]);
 
   const filterNames = ['All', ...categories.map((c) => c.title)];
+  const selectedCategory =
+    orbitNodes.find((n) => n.label === selectedSkill)?.category ?? 'Core Stack';
 
   return (
-    <section id="skills" className="section-pad bg-transparent">
+    <section id="skills" className="section-pad bg-transparent relative">
       <div className="container-lg">
-        <Reveal>
-          <div className="flex items-center gap-3 mb-4">
-            <span className="section-eyebrow">05</span>
-            <span className="w-5 h-px bg-slate-700" />
-            <span className="section-eyebrow">Technical Skills</span>
-          </div>
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
-            <div>
-              <h2 className="text-3xl md:text-4xl font-bold tracking-tight text-white">
-                Technologies I <span className="text-sky-400">Work With</span>
-              </h2>
-              <p className="text-sm sm:text-base mt-2 text-slate-300 max-w-2xl">
-                Technologies and tools I use to build web applications, AI-powered systems, and cloud-ready software.
-              </p>
+        <NexusSectionHeader
+          index="05"
+          tag="TECH CONSTELLATION // MATRIX"
+          title="Technologies I"
+          accentWord="Work With"
+          description="Technologies and tools I use to build web applications, AI-powered systems, and cloud-ready software."
+          rightSlot={
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 border border-cyan-500/25 bg-[#030712]/70 font-mono text-[11px] text-cyan-300">
+              <Cpu size={13} className="text-cyan-400" />
+              <span>{orbitNodes.length} ACTIVE NODES</span>
             </div>
+          }
+        />
 
-            <div className="flex flex-wrap gap-1.5">
-              {filterNames.map((name) => {
-                const active = activeCategory === name;
-                return (
-                  <button
-                    key={name}
-                    type="button"
-                    onClick={() => setActiveCategory(name)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all cursor-pointer ${
-                      active
-                        ? 'bg-sky-400/15 border-sky-400/50 text-sky-300'
-                        : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-600'
-                    }`}
-                  >
-                    {name}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </Reveal>
+        {/* Category Filter Telemetry Strip */}
+        <div className="flex flex-wrap gap-2 mb-8">
+          {filterNames.map((name) => {
+            const active = activeCategory === name;
+            return (
+              <button
+                key={name}
+                type="button"
+                onClick={() => setActiveCategory(name)}
+                className={`px-3.5 py-1.5 font-mono text-xs uppercase tracking-wider border transition-all cursor-pointer ${
+                  active
+                    ? 'border-cyan-400 bg-cyan-400/15 text-cyan-200 shadow-[0_0_16px_rgba(56,189,248,0.2)]'
+                    : 'border-cyan-500/20 bg-[#030712]/65 text-slate-300 hover:border-cyan-400/45 hover:text-cyan-200'
+                }`}
+              >
+                {name}
+              </button>
+            );
+          })}
+        </div>
 
         <div className="grid lg:grid-cols-[0.95fr_1.05fr] gap-6 items-start">
           <div className="space-y-4">
-            <Reveal>
-              <SkillsOrbitCanvas nodes={orbitNodes} activeCategory={activeCategory} />
-            </Reveal>
+            <SkillsOrbitCanvas
+              nodes={orbitNodes}
+              activeCategory={activeCategory}
+              selectedSkill={selectedSkill}
+              onSelectSkill={setSelectedSkill}
+            />
 
             {/* Interactive Skill Inspector */}
-            <div className="rounded-2xl border border-sky-400/30 bg-slate-950/70 backdrop-blur-xl p-5">
-              <p className="text-[11px] font-mono uppercase tracking-widest text-sky-400 mb-1">
-                Selected Technology
-              </p>
-              <p className="text-base font-bold text-white">{selectedSkill}</p>
-              <p className="text-xs sm:text-sm text-slate-300 mt-1.5 leading-relaxed">
-                {SKILL_DESCRIPTIONS[selectedSkill] ??
-                  'Applied in production full-stack, AI, and cloud engineering workflows.'}
-              </p>
-            </div>
+            <NexusHudPanel active label={`SELECTED_TECH // ${selectedCategory.toUpperCase()}`}>
+              <div className="p-5">
+                <p className="text-base font-bold text-white">{selectedSkill}</p>
+                <p className="text-xs sm:text-sm text-slate-300 mt-1.5 leading-relaxed">
+                  {SKILL_DESCRIPTIONS[selectedSkill] ??
+                    'Applied in production full-stack, AI, and cloud engineering workflows.'}
+                </p>
+              </div>
+            </NexusHudPanel>
           </div>
 
-          <div className="grid sm:grid-cols-2 gap-3.5">
+          <div className="grid sm:grid-cols-2 gap-4">
             {categories
               .filter((c) => activeCategory === 'All' || c.title === activeCategory)
-              .map((cat) => (
-                <Reveal key={cat.id}>
-                  <SpotlightCard className="bento-cell p-5 h-full backdrop-blur-xl bg-slate-950/60 border-slate-800/80">
-                    <div className="flex items-center justify-between mb-3.5">
-                      <h3 className="text-sm font-semibold tracking-tight text-white">
+              .map((cat, idx) => (
+                <NexusHudPanel
+                  key={cat.id}
+                  enableTilt
+                  active={activeCategory === cat.title}
+                  label={`MODULE_${String(idx + 1).padStart(2, '0')} // ${cat.title.toUpperCase()}`}
+                  className="h-full"
+                >
+                  <div className="p-5 flex flex-col justify-between gap-4 h-full">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-bold tracking-tight text-white">
                         {cat.title}
                       </h3>
                       <span
-                        className="w-2.5 h-2.5 rounded-full"
+                        className="w-2.5 h-2.5 rounded-full flex-shrink-0"
                         style={{ backgroundColor: cat.color, boxShadow: `0 0 12px ${cat.color}` }}
                       />
                     </div>
+
                     <div className="flex flex-wrap gap-1.5">
                       {cat.items.map((skill) => {
                         const isSelected = selectedSkill === skill;
@@ -147,10 +156,10 @@ export default function Skills() {
                             key={skill}
                             type="button"
                             onClick={() => setSelectedSkill(skill)}
-                            className={`px-2.5 py-1 rounded-lg text-xs font-mono border transition-all cursor-pointer ${
+                            className={`px-2.5 py-1 text-xs font-mono border transition-all cursor-pointer ${
                               isSelected
-                                ? 'border-sky-400 bg-sky-400/15 text-sky-200'
-                                : 'border-slate-800 bg-slate-900/70 text-slate-300 hover:border-sky-400/50'
+                                ? 'border-cyan-400 bg-cyan-400/20 text-white shadow-[0_0_14px_rgba(56,189,248,0.28)]'
+                                : 'border-cyan-500/20 bg-[#050b18]/80 text-slate-300 hover:border-cyan-400/50 hover:text-cyan-200'
                             }`}
                           >
                             {skill}
@@ -158,8 +167,8 @@ export default function Skills() {
                         );
                       })}
                     </div>
-                  </SpotlightCard>
-                </Reveal>
+                  </div>
+                </NexusHudPanel>
               ))}
           </div>
         </div>
