@@ -18,8 +18,8 @@ export default async function ProjectsPage() {
 
   try {
     projects = await serverApi.getProjects();
-  } catch (err: any) {
-    error = err?.message ?? 'Failed to load projects';
+  } catch (err: unknown) {
+    error = err instanceof Error ? err.message : 'Failed to load projects';
   }
 
   return <ProjectDirectory projects={projects} error={error} />;

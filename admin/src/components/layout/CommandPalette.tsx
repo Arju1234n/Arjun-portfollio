@@ -2,25 +2,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, LayoutDashboard, FolderKanban, Briefcase, Cpu, GraduationCap, Award, MessageSquare, Image, FileText, BarChart3, Globe, Settings, BookOpen, Sparkles, User } from 'lucide-react';
+import { Search, LayoutDashboard, FolderKanban, Briefcase, Cpu, GraduationCap, MessageSquare, FileText, Settings, User } from 'lucide-react';
 import { useUIStore } from '@/store/uiStore';
 
 const commands = [
-  { id: 'dashboard',      label: 'Dashboard',      href: '/',             icon: LayoutDashboard, category: 'Navigate' },
-  { id: 'hero',           label: 'Hero Manager',   href: '/hero',         icon: Sparkles,        category: 'Navigate' },
-  { id: 'about',          label: 'About Manager',  href: '/about',        icon: User,            category: 'Navigate' },
-  { id: 'projects',       label: 'Projects',        href: '/projects',     icon: FolderKanban,    category: 'Navigate' },
-  { id: 'experience',     label: 'Experience',      href: '/experience',   icon: Briefcase,       category: 'Navigate' },
-  { id: 'skills',         label: 'Skills',          href: '/skills',       icon: Cpu,             category: 'Navigate' },
-  { id: 'education',      label: 'Education',       href: '/education',    icon: GraduationCap,   category: 'Navigate' },
-  { id: 'certifications', label: 'Certifications',  href: '/certifications', icon: Award,        category: 'Navigate' },
-  { id: 'blog',           label: 'Blog',            href: '/blog',         icon: BookOpen,        category: 'Navigate' },
-  { id: 'resume',         label: 'Resume',          href: '/resume',       icon: FileText,        category: 'Navigate' },
-  { id: 'media',          label: 'Media Library',   href: '/media',        icon: Image,           category: 'Navigate' },
-  { id: 'messages',       label: 'Messages',        href: '/messages',     icon: MessageSquare,   category: 'Navigate' },
-  { id: 'analytics',      label: 'Analytics',       href: '/analytics',    icon: BarChart3,       category: 'Navigate' },
-  { id: 'seo',            label: 'SEO Settings',    href: '/seo',          icon: Globe,           category: 'Navigate' },
-  { id: 'settings',       label: 'Settings',        href: '/settings',     icon: Settings,        category: 'Navigate' },
+  { id: 'dashboard',      label: 'Dashboard',            href: '/',           icon: LayoutDashboard, category: 'Navigate' },
+  { id: 'projects',       label: 'Projects',             href: '/projects',   icon: FolderKanban,    category: 'Navigate' },
+  { id: 'messages',       label: 'Messages & Leads',     href: '/messages',   icon: MessageSquare,   category: 'Navigate' },
+  { id: 'profile',        label: 'Profile & Identity',   href: '/profile',    icon: User,            category: 'Portfolio' },
+  { id: 'skills',         label: 'Skills Manager',       href: '/skills',     icon: Cpu,             category: 'Portfolio' },
+  { id: 'experience',     label: 'Experience Manager',   href: '/experience', icon: Briefcase,       category: 'Portfolio' },
+  { id: 'education',      label: 'Education Manager',    href: '/education',  icon: GraduationCap,   category: 'Portfolio' },
+  { id: 'resume',         label: 'Resume & Credentials', href: '/resume',     icon: FileText,        category: 'Portfolio' },
+  { id: 'settings',       label: 'Site Settings',        href: '/settings',   icon: Settings,        category: 'System' },
 ];
 
 export function CommandPalette() {
@@ -66,18 +60,22 @@ export function CommandPalette() {
   return (
     <AnimatePresence>
       {commandPaletteOpen && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm"
-            onClick={closeCommandPalette}
-          />
+        <motion.div
+          key="cmd-palette-overlay"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.15 }}
+          className="fixed inset-0 z-50 flex items-start justify-center pt-[20vh] bg-black/60 backdrop-blur-sm"
+          onClick={closeCommandPalette}
+        >
           <motion.div
             initial={{ opacity: 0, scale: 0.96, y: -8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: -8 }}
-            transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-            className="fixed top-[20vh] left-1/2 -translate-x-1/2 z-50 w-full max-w-lg"
+            transition={{ duration: 0.16, ease: 'easeOut' }}
+            className="w-full max-w-lg"
+            onClick={(e) => e.stopPropagation()}
           >
             <div className="mx-4 rounded-2xl overflow-hidden shadow-2xl" style={{ background: 'var(--bg-1)', border: '1px solid var(--border)' }}>
               {/* Input */}
@@ -135,7 +133,7 @@ export function CommandPalette() {
               </div>
             </div>
           </motion.div>
-        </>
+        </motion.div>
       )}
     </AnimatePresence>
   );

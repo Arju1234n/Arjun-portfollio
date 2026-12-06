@@ -8,10 +8,12 @@ import api from '@/lib/api';
 export default function EducationPage() {
   const qc = useQueryClient();
   const [degree, setDegree] = useState('');
+  const [field, setField] = useState('Computer Science Engineering');
   const [institution, setInstitution] = useState('');
-  const [location, setLocation] = useState('Bhojpur, India');
-  const [startDate, setStartDate] = useState('2023');
-  const [endDate, setEndDate] = useState('2027');
+  const [location, setLocation] = useState('Bhojpur, Bihar, India');
+  const [startYear, setStartYear] = useState('2023');
+  const [endYear, setEndYear] = useState('2027');
+  const [current, setCurrent] = useState(true);
   const [description, setDescription] = useState('');
 
   const { data: items = [], isLoading } = useQuery({
@@ -22,13 +24,14 @@ export default function EducationPage() {
   const createEdu = useMutation({
     mutationFn: () =>
       api.post('/education', {
-        degree,
-        institution,
-        location,
-        startDate,
-        endDate,
-        current: false,
-        description,
+        degree: degree.trim(),
+        field: field.trim() || 'Computer Science Engineering',
+        institution: institution.trim(),
+        location: location.trim() || 'Bhojpur, Bihar, India',
+        startYear: startYear.trim(),
+        endYear: endYear.trim(),
+        current,
+        description: description.trim(),
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['education'] });
@@ -37,7 +40,7 @@ export default function EducationPage() {
       setDescription('');
       toast.success('Education entry added');
     },
-    onError: () => toast.error('Failed to add education'),
+    onError: (e: any) => toast.error(e?.response?.data?.message ?? 'Failed to add education'),
   });
 
   const deleteEdu = useMutation({
@@ -46,6 +49,7 @@ export default function EducationPage() {
       qc.invalidateQueries({ queryKey: ['education'] });
       toast.success('Education entry deleted');
     },
+    onError: (e: any) => toast.error(e?.response?.data?.message ?? 'Failed to delete education'),
   });
 
   return (
@@ -55,7 +59,7 @@ export default function EducationPage() {
           Education Management
         </h1>
         <p className="text-sm mt-0.5" style={{ color: 'var(--text-3)' }}>
-          Manage degrees, institutions, and certifications
+          Manage academic degrees, institutions, and study periods
         </p>
       </div>
 
@@ -66,11 +70,19 @@ export default function EducationPage() {
         }}
         className="glass p-5 rounded-xl space-y-4"
       >
-        <div className="grid sm:grid-cols-2 gap-3">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <input
             value={degree}
             onChange={(e) => setDegree(e.target.value)}
-            placeholder="Degree (e.g. B.Tech Computer Science Engineering)"
+            placeholder="Degree (e.g. Bachelor of Technology)"
+            required
+            className="px-3 py-2 rounded-lg text-sm border"
+            style={{ background: 'var(--bg-2)', borderColor: 'var(--border)', color: 'var(--text-1)' }}
+          />
+          <input
+            value={field}
+            onChange={(e) => setField(e.target.value)}
+            placeholder="Field of Study (e.g. Computer Science Engineering)"
             required
             className="px-3 py-2 rounded-lg text-sm border"
             style={{ background: 'var(--bg-2)', borderColor: 'var(--border)', color: 'var(--text-1)' }}
@@ -84,21 +96,38 @@ export default function EducationPage() {
             style={{ background: 'var(--bg-2)', borderColor: 'var(--border)', color: 'var(--text-1)' }}
           />
           <input
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+            placeholder="Location (e.g. Bhojpur, Bihar, India)"
+            required
+            className="px-3 py-2 rounded-lg text-sm border"
+            style={{ background: 'var(--bg-2)', borderColor: 'var(--border)', color: 'var(--text-1)' }}
+          />
+          <input
+            value={startYear}
+            onChange={(e) => setStartYear(e.target.value)}
             placeholder="Start Year"
             required
             className="px-3 py-2 rounded-lg text-sm border"
             style={{ background: 'var(--bg-2)', borderColor: 'var(--border)', color: 'var(--text-1)' }}
           />
           <input
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            placeholder="Graduation Year"
+            value={endYear}
+            onChange={(e) => setEndYear(e.target.value)}
+            placeholder="Graduation Year (or Present)"
             className="px-3 py-2 rounded-lg text-sm border"
             style={{ background: 'var(--bg-2)', borderColor: 'var(--border)', color: 'var(--text-1)' }}
           />
         </div>
+        <label className="inline-flex items-center gap-2 text-xs cursor-pointer" style={{ color: 'var(--text-2)' }}>
+          <input
+            type="checkbox"
+            checked={current}
+            onChange={(e) => setCurrent(e.target.checked)}
+            style={{ accentColor: 'var(--accent)' }}
+          />
+          Currently enrolled
+        </label>
         <textarea
           rows={2}
           value={description}
@@ -111,7 +140,7 @@ export default function EducationPage() {
         <button
           type="submit"
           disabled={createEdu.isPending}
-          className="px-4 py-2 rounded-lg text-sm font-medium text-white inline-flex items-center gap-1.5"
+          className="px-4 py-2 rounded-lg text-sm font-medium text-white inline-flex items-center gap-1.5 disabled:opacity-50"
           style={{ background: 'var(--accent)' }}
         >
           <Plus size={15} /> Add Education
@@ -124,6 +153,8 @@ export default function EducationPage() {
         </h2>
         {isLoading ? (
           <p className="text-sm" style={{ color: 'var(--text-3)' }}>Loading...</p>
+        ) : items.length === 0 ? (
+          <p className="text-sm" style={{ color: 'var(--text-3)' }}>No education entries yet.</p>
         ) : (
           items.map((edu: any) => (
             <div
@@ -132,15 +163,22 @@ export default function EducationPage() {
               style={{ borderColor: 'var(--border)', background: 'var(--bg-2)' }}
             >
               <div>
-                <p className="text-sm font-semibold" style={{ color: 'var(--text-1)' }}>{edu.degree}</p>
-                <p className="text-xs mt-0.5" style={{ color: 'var(--text-3)' }}>
-                  {edu.institution} · {edu.startDate} – {edu.endDate}
+                <p className="text-sm font-semibold" style={{ color: 'var(--text-1)' }}>
+                  {edu.degree}{edu.field ? ` — ${edu.field}` : ''}
                 </p>
+                <p className="text-xs mt-0.5" style={{ color: 'var(--text-3)' }}>
+                  {edu.institution} · {edu.startYear ?? edu.startDate} – {edu.endYear ?? edu.endDate ?? 'Present'}
+                  {edu.location ? ` · ${edu.location}` : ''}
+                </p>
+                {edu.description && (
+                  <p className="text-xs mt-2" style={{ color: 'var(--text-2)' }}>{edu.description}</p>
+                )}
               </div>
               <button
                 type="button"
                 onClick={() => deleteEdu.mutate(edu._id)}
                 className="p-1.5 rounded-md text-red-400 hover:bg-red-500/10"
+                title="Delete education entry"
               >
                 <Trash2 size={14} />
               </button>

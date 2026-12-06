@@ -58,7 +58,14 @@ export const reorderExperience= (r: Request, s: Response, n: NextFunction) => cr
 export const listSkillCategories  = (r: Request, s: Response, n: NextFunction) => crudList(SkillCategory, r, s, n);
 export const createSkillCategory  = (r: Request, s: Response, n: NextFunction) => crudCreate(SkillCategory, r, s, n);
 export const updateSkillCategory  = (r: Request, s: Response, n: NextFunction) => crudUpdate(SkillCategory, r, s, n);
-export const deleteSkillCategory  = (r: Request, s: Response, n: NextFunction) => crudDelete(SkillCategory, r, s, n);
+export async function deleteSkillCategory(req: Request, res: Response, next: NextFunction) {
+  try {
+    const cat = await SkillCategory.findByIdAndDelete(req.params.id);
+    if (!cat) return next(new AppError('Category not found', 404));
+    await Skill.deleteMany({ categoryId: cat._id });
+    res.json({ success: true, message: 'Category and its skills deleted' });
+  } catch (err) { next(err); }
+}
 
 export async function listSkills(req: Request, res: Response, next: NextFunction) {
   try {
@@ -74,9 +81,33 @@ export const deleteSkill  = (r: Request, s: Response, n: NextFunction) => crudDe
 export const reorderSkills= (r: Request, s: Response, n: NextFunction) => crudReorder(Skill, r, s, n);
 
 // ── Education ────────────────────────────────────────────────────────────────
-export const listEducation   = (r: Request, s: Response, n: NextFunction) => crudList(Education, r, s, n);
-export const createEducation = (r: Request, s: Response, n: NextFunction) => crudCreate(Education, r, s, n);
-export const updateEducation = (r: Request, s: Response, n: NextFunction) => crudUpdate(Education, r, s, n);
+function normalizeEducationBody(body: any) {
+  const normalized = { ...body };
+  if (normalized.startDate && !normalized.startYear) normalized.startYear = normalized.startDate;
+  if (normalized.endDate && !normalized.endYear) normalized.endYear = normalized.endDate;
+  if (!normalized.field) normalized.field = 'Computer Science Engineering';
+  return normalized;
+}
+
+export const listEducation = (r: Request, s: Response, n: NextFunction) => crudList(Education, r, s, n);
+export async function createEducation(req: Request, res: Response, next: NextFunction) {
+  try {
+    const count = await Education.countDocuments();
+    const item = await Education.create({ displayOrder: count, ...normalizeEducationBody(req.body) });
+    res.status(201).json({ success: true, data: item });
+  } catch (err) { next(err); }
+}
+export async function updateEducation(req: Request, res: Response, next: NextFunction) {
+  try {
+    const item = await Education.findByIdAndUpdate(
+      req.params.id,
+      normalizeEducationBody(req.body),
+      { new: true, runValidators: true }
+    );
+    if (!item) return next(new AppError('Not found', 404));
+    res.json({ success: true, data: item });
+  } catch (err) { next(err); }
+}
 export const deleteEducation = (r: Request, s: Response, n: NextFunction) => crudDelete(Education, r, s, n);
 
 // ── Certifications ───────────────────────────────────────────────────────────

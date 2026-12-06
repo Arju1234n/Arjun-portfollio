@@ -7,21 +7,27 @@ import { Header } from '@/components/layout/Header';
 import { CommandPalette } from '@/components/layout/CommandPalette';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { token, user, fetchMe, loading } = useAuthStore();
+  const { token, user, hasHydrated, fetchMe, loading } = useAuthStore();
   const router = useRouter();
 
   useEffect(() => {
-    if (!token) { router.replace('/login'); return; }
-    if (!user) fetchMe();
-  }, [token, user, fetchMe, router]);
+    if (!hasHydrated) return;
+    if (!token) {
+      router.replace('/login');
+      return;
+    }
+    if (!user && !loading) {
+      fetchMe();
+    }
+  }, [hasHydrated, token, user, loading, fetchMe, router]);
 
-  if (!token) return null;
-
-  if (loading) {
+  if (!hasHydrated || !token || (!user && loading)) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: 'var(--bg)' }}>
-        <div className="w-6 h-6 border-2 rounded-full animate-spin"
-          style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }} />
+        <div
+          className="w-6 h-6 border-2 rounded-full animate-spin"
+          style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }}
+        />
       </div>
     );
   }

@@ -4,12 +4,20 @@ import { AppError } from '../middleware/error';
 import { resendClient } from '../config/resend';
 import { env } from '../config/env';
 
+import { contactMessageSchema } from '../validators/schemas';
+
 /** POST /contact  (public — from portfolio form) */
 export async function submitContact(req: Request, res: Response, next: NextFunction) {
   try {
-    const { name, email, subject, projectType, budget, timeline, message } = req.body;
-    if (!name || !email || !message) throw new AppError('name, email and message are required', 400);
+    const parsed = contactMessageSchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw new AppError(
+        parsed.error.errors.map((e) => e.message).join(', '),
+        400
+      );
+    }
 
+    const { name, email, subject, projectType, budget, timeline, message } = parsed.data;
     const msg = await ContactMessage.create({ name, email, subject, projectType, budget, timeline, message });
 
     // Notify admin via email (skip if Resend not configured)

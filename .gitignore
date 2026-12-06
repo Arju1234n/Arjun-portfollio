@@ -20,6 +20,7 @@ admin/.next/
 out/
 dist/
 build/
+backend/uploads/
 
 # ── Cache ─────────────────────────────────────
 .cache

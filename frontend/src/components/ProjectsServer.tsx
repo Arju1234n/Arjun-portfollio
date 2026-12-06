@@ -10,8 +10,8 @@ export default async function ProjectsServer() {
 
   try {
     projects = await serverApi.getProjects();
-  } catch (err: any) {
-    error = err.message;
+  } catch (err: unknown) {
+    error = err instanceof Error ? err.message : 'Failed to load projects';
   }
 
   // Pass server-fetched data to client component

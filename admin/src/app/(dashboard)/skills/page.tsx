@@ -5,10 +5,13 @@ import { Plus, Trash2, Cpu } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/lib/api';
 
+type SkillLevel = 'beginner' | 'intermediate' | 'advanced' | 'expert';
+
 export default function SkillsPage() {
   const qc = useQueryClient();
   const [name, setName] = useState('');
   const [categoryId, setCategoryId] = useState('');
+  const [level, setLevel] = useState<SkillLevel>('intermediate');
   const [percentage, setPercentage] = useState(85);
   const [newCatName, setNewCatName] = useState('');
 
@@ -30,14 +33,25 @@ export default function SkillsPage() {
       setNewCatName('');
       toast.success('Category created');
     },
-    onError: () => toast.error('Failed to create category'),
+    onError: (e: any) => toast.error(e?.response?.data?.message ?? 'Failed to create category'),
+  });
+
+  const deleteCategory = useMutation({
+    mutationFn: (id: string) => api.delete(`/skills/categories/${id}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['skill-categories'] });
+      qc.invalidateQueries({ queryKey: ['skills'] });
+      toast.success('Category deleted');
+    },
+    onError: (e: any) => toast.error(e?.response?.data?.message ?? 'Failed to delete category'),
   });
 
   const createSkill = useMutation({
     mutationFn: () =>
       api.post('/skills', {
-        name,
+        name: name.trim(),
         categoryId: categoryId || categories[0]?._id,
+        level,
         percentage: Number(percentage),
       }),
     onSuccess: () => {
@@ -45,7 +59,7 @@ export default function SkillsPage() {
       setName('');
       toast.success('Skill added');
     },
-    onError: () => toast.error('Failed to add skill'),
+    onError: (e: any) => toast.error(e?.response?.data?.message ?? 'Failed to add skill'),
   });
 
   const deleteSkill = useMutation({
@@ -54,6 +68,7 @@ export default function SkillsPage() {
       qc.invalidateQueries({ queryKey: ['skills'] });
       toast.success('Skill deleted');
     },
+    onError: (e: any) => toast.error(e?.response?.data?.message ?? 'Failed to delete skill'),
   });
 
   return (
@@ -70,7 +85,7 @@ export default function SkillsPage() {
       {/* Add Category */}
       <div className="glass p-5 rounded-xl space-y-3">
         <h2 className="text-sm font-semibold" style={{ color: 'var(--text-1)' }}>
-          Create Category
+          Categories ({categories.length})
         </h2>
         <div className="flex flex-wrap gap-3">
           <input
@@ -90,6 +105,28 @@ export default function SkillsPage() {
             <Plus size={15} /> Add Category
           </button>
         </div>
+
+        {categories.length > 0 && (
+          <div className="flex flex-wrap gap-2 pt-2">
+            {categories.map((c: any) => (
+              <span
+                key={c._id}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs"
+                style={{ background: 'var(--bg-2)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
+              >
+                {c.name}
+                <button
+                  type="button"
+                  onClick={() => deleteCategory.mutate(c._id)}
+                  className="text-red-400 hover:text-red-300 ml-1"
+                  title={`Delete ${c.name}`}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Add Skill */}
@@ -99,7 +136,7 @@ export default function SkillsPage() {
           if (!name.trim()) return;
           createSkill.mutate();
         }}
-        className="glass p-5 rounded-xl grid sm:grid-cols-4 gap-3 items-end"
+        className="glass p-5 rounded-xl grid sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end"
       >
         <div>
           <label className="block text-xs mb-1" style={{ color: 'var(--text-3)' }}>
@@ -129,6 +166,22 @@ export default function SkillsPage() {
                 {c.name}
               </option>
             ))}
+          </select>
+        </div>
+        <div>
+          <label className="block text-xs mb-1" style={{ color: 'var(--text-3)' }}>
+            Level
+          </label>
+          <select
+            value={level}
+            onChange={(e) => setLevel(e.target.value as SkillLevel)}
+            className="w-full px-3 py-2 rounded-lg text-sm border"
+            style={{ background: 'var(--bg-2)', borderColor: 'var(--border)', color: 'var(--text-1)' }}
+          >
+            <option value="beginner">Beginner</option>
+            <option value="intermediate">Intermediate</option>
+            <option value="advanced">Advanced</option>
+            <option value="expert">Expert</option>
           </select>
         </div>
         <div>
@@ -175,7 +228,7 @@ export default function SkillsPage() {
                 <div>
                   <p className="text-sm font-medium" style={{ color: 'var(--text-1)' }}>{s.name}</p>
                   <p className="text-xs" style={{ color: 'var(--text-3)' }}>
-                    {s.categoryId?.name ?? 'General'} · {s.percentage}%
+                    {s.categoryId?.name ?? 'General'} · {s.level ?? 'intermediate'} · {s.percentage}%
                   </p>
                 </div>
                 <button

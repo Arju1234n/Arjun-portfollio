@@ -77,11 +77,14 @@ export async function updateSettings(req: Request, res: Response, next: NextFunc
   try {
     let settings = await SiteSettings.findOne();
     if (!settings) settings = await SiteSettings.create({});
-    // Deep merge nested objects (theme, seo, footer, analytics, navigation)
-    const body = req.body;
+    // Deep merge nested objects (theme, seo, footer, analytics, navigation) + flat aliases
+    const body = req.body ?? {};
     if (body.seo)        Object.assign(settings.seo, body.seo);
+    if (typeof body.siteTitle === 'string')       settings.seo.metaTitle = body.siteTitle;
+    if (typeof body.metaDescription === 'string') settings.seo.metaDescription = body.metaDescription;
     if (body.theme)      Object.assign(settings.theme, body.theme);
     if (body.footer)     Object.assign(settings.footer, body.footer);
+    if (typeof body.contactEmail === 'string')    settings.footer.contactEmail = body.contactEmail;
     if (body.analytics)  Object.assign(settings.analytics, body.analytics);
     if (body.navigation) settings.navigation = body.navigation;
     settings.markModified('seo');

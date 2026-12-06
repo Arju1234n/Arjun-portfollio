@@ -24,7 +24,7 @@ const envSchema = z.object({
   FRONTEND_URL: z.string().default('http://localhost:3000'),
   ADMIN_URL: z.string().default('http://localhost:5173'),
   RATE_LIMIT_WINDOW_MS: z.string().default('900000'),
-  RATE_LIMIT_MAX: z.string().default('100'),
+  RATE_LIMIT_MAX: z.string().default('500'),
   CONTACT_RATE_LIMIT_MAX: z.string().default('5'),
 });
 

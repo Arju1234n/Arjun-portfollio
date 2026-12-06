@@ -97,11 +97,15 @@ export default function FeaturedProjectsPreview({
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {projects.map((project, idx) => {
             const thumbnail = project.coverImage || project.gallery?.[0] || '';
+            const shortCat =
+              project.category && project.category.length <= 28
+                ? project.category
+                : 'Featured System';
             return (
               <NexusHudPanel
                 key={project._id}
                 enableTilt={!reducedMotion}
-                label={`PRJ_${String(idx + 1).padStart(2, '0')} // ${project.category.toUpperCase()}`}
+                label={`PRJ_${String(idx + 1).padStart(2, '0')} // ${shortCat.toUpperCase()}`}
                 className="w-full h-full flex flex-col [&>*:last-child]:flex-1 [&>*:last-child]:flex [&>*:last-child]:flex-col"
               >
                 <div className="flex flex-col h-full">
@@ -115,10 +119,10 @@ export default function FeaturedProjectsPreview({
                         className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
                     ) : (
-                      <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-[radial-gradient(circle_at_50%_50%,rgba(56,189,248,0.14),transparent_70%)]">
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-[radial-gradient(circle_at_50%_50%,rgba(56,189,248,0.14),transparent_70%)] px-4 text-center">
                         <Cpu size={22} className="text-cyan-400/75" />
-                        <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-cyan-300/80">
-                          {project.category}
+                        <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-cyan-300/80 line-clamp-1">
+                          {shortCat}
                         </span>
                       </div>
                     )}

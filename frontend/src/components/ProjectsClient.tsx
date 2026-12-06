@@ -1,10 +1,10 @@
 'use client';
 // src/components/ProjectsClient.tsx
 // Client component that receives server-fetched data and can update it
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Github, ExternalLink, ArrowRight, Star } from 'lucide-react';
 import Reveal from './Reveal';
-import { apiFetch, type ApiProject } from '@/hooks/usePortfolioData';
+import type { ApiProject } from '@/hooks/usePortfolioData';
 
 /* Map backend status ('published','draft','archived') → display label */
 const STATUS_MAP: Record<string, { label: string; color: string }> = {
@@ -154,8 +154,8 @@ interface ProjectsClientProps {
 }
 
 export default function ProjectsClient({ initialProjects, initialError }: ProjectsClientProps) {
-  const [projects, setProjects] = useState<ApiProject[]>(initialProjects);
-  const [error, setError] = useState<string | null>(initialError);
+  const projects = initialProjects;
+  const error = initialError;
 
   const featured = projects.filter((p) => p.featured && p.status === 'published');
   const others   = projects.filter((p) => !p.featured && p.status === 'published');

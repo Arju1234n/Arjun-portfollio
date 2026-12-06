@@ -113,7 +113,7 @@ export default function HeroContent({
             <div className="space-y-2.5">
               <h1
                 data-nexus-headline
-                className="font-bold tracking-tight text-white select-none"
+                className="font-bold tracking-tight text-white"
                 style={{
                   fontFamily: 'var(--font-display), var(--font-inter), sans-serif',
                   fontSize: 'clamp(2.75rem, 7vw, 5.4rem)',

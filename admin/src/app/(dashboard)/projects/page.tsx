@@ -5,7 +5,6 @@ import { Plus, Pencil, Trash2, GripVertical, ExternalLink, Search, Copy, Eye, St
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable, arrayMove } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import api from '@/lib/api';
 import { Button, Input, Textarea, Modal, ConfirmDialog, EmptyState, PageHeader, Badge, TagInput } from '@/components/ui';
@@ -42,7 +41,11 @@ const STATUS_COLOR: Record<Status, 'green' | 'gray' | 'red'> = {
   archived: 'red',
 };
 
-const FRONTEND_URL = process.env.NEXT_PUBLIC_FRONTEND_URL ?? 'http://localhost:3000';
+const FRONTEND_URL =
+  process.env.NEXT_PUBLIC_FRONTEND_URL ??
+  (process.env.NODE_ENV === 'development'
+    ? 'http://localhost:3000'
+    : 'https://arjun-portfollio-frontend-virid.vercel.app');
 
 const defaultForm: ProjectForm = {
   title: '',
@@ -124,7 +127,7 @@ function SortableRow({ project, onEdit, onDelete, onDuplicate, onToggleFeatured,
   const projectUrl = `${FRONTEND_URL}/projects/${project.slug}`;
 
   return (
-    <motion.div
+    <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }}
       className={cn('glass-sm p-4 grid gap-3 lg:grid-cols-[28px_72px_1.5fr_110px_110px_1fr_130px_210px] items-center group', isDragging && 'ring-1 ring-[var(--accent)]')}
@@ -134,7 +137,6 @@ function SortableRow({ project, onEdit, onDelete, onDuplicate, onToggleFeatured,
       </button>
       <div className="h-14 w-full rounded-lg overflow-hidden bg-[var(--bg-3)] border border-[var(--border)]">
         {project.coverImage ? (
-          // eslint-disable-next-line @next/next/no-img-element
           <img src={project.coverImage} alt="" className="h-full w-full object-cover" />
         ) : null}
       </div>
@@ -178,7 +180,7 @@ function SortableRow({ project, onEdit, onDelete, onDuplicate, onToggleFeatured,
           <Trash2 size={13} />
         </button>
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -190,6 +192,8 @@ export default function ProjectsPage() {
   const [editTarget, setEditTarget] = useState<any>(null);
   const [deleteTarget, setDeleteTarget] = useState<any>(null);
   const [form, setForm] = useState<ProjectForm>(defaultForm);
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{ title?: string; shortDescription?: string }>({});
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [galleryFiles, setGalleryFiles] = useState<File[]>([]);
 
@@ -198,13 +202,12 @@ export default function ProjectsPage() {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['projects', search, statusFilter],
     queryFn: () => api.get('/projects', { params: { search: search || undefined, status: statusFilter || undefined, limit: 100 } }).then(r => r.data.data),
-    refetchOnWindowFocus: true,
   });
 
-  const projects: any[] = data ?? [];
+  const projects = useMemo<any[]>(() => data ?? [], [data]);
 
   const dashboard = useMemo(() => ({
     total: projects.length,
@@ -229,7 +232,17 @@ export default function ProjectsPage() {
   const createMut = useMutation({
     mutationFn: async (d: ProjectForm) => {
       const created = await api.post('/projects', compactPayload(d)).then(r => r.data.data);
-      await uploadImages(created._id);
+      try {
+        await uploadImages(created._id);
+      } catch (uploadErr: any) {
+        qc.invalidateQueries({ queryKey: ['projects'] });
+        setModal('edit');
+        setEditTarget(created);
+        setForm(toForm(created));
+        throw new Error(
+          `Project saved, but image upload failed: ${uploadErr?.response?.data?.message ?? 'Cloudinary unavailable'}`
+        );
+      }
       return created;
     },
     onSuccess: () => {
@@ -239,7 +252,7 @@ export default function ProjectsPage() {
       setCoverFile(null);
       setGalleryFiles([]);
     },
-    onError: (e: any) => toast.error(e?.response?.data?.message ?? 'Failed to create project'),
+    onError: (e: any) => toast.error(e?.response?.data?.message ?? e?.message ?? 'Failed to create project'),
   });
 
   const updateMut = useMutation({
@@ -291,6 +304,8 @@ export default function ProjectsPage() {
 
   const openCreate = () => {
     setForm(defaultForm);
+    setSlugTouched(false);
+    setFieldErrors({});
     setEditTarget(null);
     setCoverFile(null);
     setGalleryFiles([]);
@@ -299,6 +314,8 @@ export default function ProjectsPage() {
 
   const openEdit = (p: any) => {
     setForm(toForm(p));
+    setSlugTouched(Boolean(p.slug));
+    setFieldErrors({});
     setEditTarget(p);
     setCoverFile(null);
     setGalleryFiles([]);
@@ -306,6 +323,22 @@ export default function ProjectsPage() {
   };
 
   const save = (status?: Status) => {
+    const nextStatus = status ?? form.status;
+    const errors: { title?: string; shortDescription?: string } = {};
+    if (!form.title.trim()) errors.title = 'Project title is required.';
+    if (
+      nextStatus === 'published' &&
+      !form.shortDescription.trim() &&
+      !form.fullDescription.trim()
+    ) {
+      errors.shortDescription = 'Short description is required before publishing.';
+    }
+    if (Object.keys(errors).length) {
+      setFieldErrors(errors);
+      toast.error(errors.title ?? errors.shortDescription ?? 'Please fill required fields.');
+      return;
+    }
+    setFieldErrors({});
     const payload = status ? { ...form, status } : form;
     if (modal === 'create') createMut.mutate(payload);
     else updateMut.mutate({ id: editTarget._id, d: payload });
@@ -363,6 +396,11 @@ export default function ProjectsPage() {
 
       {isLoading ? (
         <div className="space-y-3">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="skeleton h-20 rounded-xl" />)}</div>
+      ) : isError ? (
+        <div className="glass rounded-xl p-6 flex items-center justify-between gap-4 border border-red-500/30">
+          <p className="text-sm text-red-300">Unable to reach backend API to load projects.</p>
+          <Button variant="outline" onClick={() => refetch()}>Retry</Button>
+        </div>
       ) : projects.length === 0 ? (
         <div className="glass rounded-xl">
           <EmptyState title="No projects yet" description="Create your first project to start feeding the portfolio API." action={<Button icon={<Plus size={14} />} onClick={openCreate}>Add Project</Button>} />
@@ -391,9 +429,33 @@ export default function ProjectsPage() {
       <Modal open={!!modal} onClose={() => setModal(null)} title={modal === 'create' ? 'Add Project' : 'Edit Project'} size="xl">
         <div className="space-y-5">
           <section className="grid gap-3 md:grid-cols-2">
-            <Input label="Title *" id="project-title" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value, slug: f.slug || slugify(e.target.value) }))} placeholder="My Project" />
-            <Input label="Slug" id="project-slug" value={form.slug} onChange={e => setForm(f => ({ ...f, slug: slugify(e.target.value) }))} placeholder="my-project" />
-            <Input label="Category" id="project-category" value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))} />
+            <Input
+              label="Title *"
+              id="project-title"
+              error={fieldErrors.title}
+              value={form.title}
+              onChange={(e) => {
+                const title = e.target.value;
+                setFieldErrors((fe) => ({ ...fe, title: undefined }));
+                setForm((f) => ({
+                  ...f,
+                  title,
+                  slug: slugTouched ? f.slug : slugify(title),
+                }));
+              }}
+              placeholder="My Project"
+            />
+            <Input
+              label="Slug"
+              id="project-slug"
+              value={form.slug}
+              onChange={(e) => {
+                setSlugTouched(Boolean(e.target.value));
+                setForm((f) => ({ ...f, slug: slugify(e.target.value) }));
+              }}
+              placeholder="my-project"
+            />
+            <Input label="Category" id="project-category" placeholder="e.g. AI / Full-Stack" value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))} />
             <div className="space-y-1.5">
               <label className="text-xs font-medium uppercase tracking-wider" style={{ color: 'var(--text-3)' }}>Status</label>
               <select value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value as Status }))}
@@ -406,8 +468,19 @@ export default function ProjectsPage() {
             </div>
           </section>
 
-          <Textarea label="Short Description *" id="project-short-desc" value={form.shortDescription} onChange={e => setForm(f => ({ ...f, shortDescription: e.target.value }))} rows={2} />
-          <Textarea label="Rich Description" id="project-full-desc" value={form.fullDescription} onChange={e => setForm(f => ({ ...f, fullDescription: e.target.value }))} rows={5} />
+          <Textarea
+            label="Short Description *"
+            id="project-short-desc"
+            error={fieldErrors.shortDescription}
+            placeholder="1–2 sentence summary displayed on portfolio project cards"
+            value={form.shortDescription}
+            onChange={(e) => {
+              setFieldErrors((fe) => ({ ...fe, shortDescription: undefined }));
+              setForm((f) => ({ ...f, shortDescription: e.target.value }));
+            }}
+            rows={2}
+          />
+          <Textarea label="Rich Description" id="project-full-desc" placeholder="Detailed overview (optional; used as fallback summary if Short Description is left blank)" value={form.fullDescription} onChange={e => setForm(f => ({ ...f, fullDescription: e.target.value }))} rows={5} />
 
           <section className="grid gap-3 md:grid-cols-3">
             <Input label="GitHub URL" id="project-github" value={form.githubUrl} onChange={e => setForm(f => ({ ...f, githubUrl: e.target.value }))} placeholder="https://github.com/..." />

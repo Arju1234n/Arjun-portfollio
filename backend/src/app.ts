@@ -10,6 +10,7 @@ import { swaggerSpec } from './config/swagger';
 import { errorHandler } from './middleware/error';
 import { generalLimiter } from './middleware/rateLimiter';
 import logger from './utils/logger';
+import { UPLOADS_ROOT } from './config/cloudinary';
 import router from './routes';
 
 const app = express();
@@ -60,6 +61,16 @@ app.use('/api', generalLimiter);
 
 // API Docs
 app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, { explorer: true }));
+
+// Static local uploads fallback (allow embedding PDFs cleanly across frontend origin)
+app.use(
+  '/uploads',
+  (_req, res, next) => {
+    res.removeHeader('X-Frame-Options');
+    next();
+  },
+  express.static(UPLOADS_ROOT)
+);
 
 // Routes
 app.use('/api/v1', router);

@@ -11,7 +11,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean;
   icon?: React.ReactNode;
 }
-export function Button({ variant = 'primary', size = 'md', loading, icon, children, className, disabled, ...props }: ButtonProps) {
+export function Button({ variant = 'primary', size = 'md', loading, icon, children, className, disabled, type = 'button', ...props }: ButtonProps) {
   const base = 'inline-flex items-center gap-2 font-medium rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed';
   const sizes = { sm: 'px-3 py-1.5 text-xs', md: 'px-4 py-2.5 text-sm', lg: 'px-5 py-3 text-base' };
   const variants = {
@@ -21,7 +21,7 @@ export function Button({ variant = 'primary', size = 'md', loading, icon, childr
     outline: 'border border-[var(--accent)] text-[var(--accent-2)] hover:bg-[var(--accent-bg)]',
   };
   return (
-    <button className={cn(base, sizes[size], variants[variant], className)} disabled={disabled || loading} {...props}>
+    <button type={type} className={cn(base, sizes[size], variants[variant], className)} disabled={disabled || loading} {...props}>
       {loading ? <Loader2 size={14} className="animate-spin" /> : icon}
       {children}
     </button>
@@ -111,27 +111,34 @@ export function Modal({ open, onClose, title, children, size = 'md' }: ModalProp
   return (
     <AnimatePresence>
       {open && (
-        <>
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+        <motion.div
+          key="modal-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          onClick={onClose}
+        >
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 8 }}
+            initial={{ opacity: 0, scale: 0.96, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 8 }}
-            transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-            className={cn('fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-full p-4', widths[size])}
+            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+            transition={{ duration: 0.18, ease: 'easeOut' }}
+            className={cn('w-full', widths[size])}
+            onClick={(e) => e.stopPropagation()}
           >
             <div className="glass p-6 max-h-[85vh] overflow-y-auto">
               <div className="flex items-center justify-between mb-5">
                 <h2 className="font-semibold text-base" style={{ color: 'var(--text-1)' }}>{title}</h2>
-                <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-[var(--bg-3)] transition-colors" style={{ color: 'var(--text-3)' }}>
+                <button type="button" onClick={onClose} className="p-1.5 rounded-lg hover:bg-[var(--bg-3)] transition-colors" style={{ color: 'var(--text-3)' }}>
                   <X size={16} />
                 </button>
               </div>
               {children}
             </div>
           </motion.div>
-        </>
+        </motion.div>
       )}
     </AnimatePresence>
   );

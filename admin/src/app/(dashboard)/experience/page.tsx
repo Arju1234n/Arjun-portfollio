@@ -12,7 +12,9 @@ export default function ExperiencePage() {
   const [location, setLocation] = useState('Patna, India');
   const [startDate, setStartDate] = useState('June 2025');
   const [endDate, setEndDate] = useState('July 2025');
+  const [current, setCurrent] = useState(false);
   const [description, setDescription] = useState('');
+  const [achievementsText, setAchievementsText] = useState('');
   const [techStack, setTechStack] = useState('Node.js, Express.js, MongoDB, JWT');
 
   const { data: items = [], isLoading } = useQuery({
@@ -23,24 +25,31 @@ export default function ExperiencePage() {
   const createExp = useMutation({
     mutationFn: () =>
       api.post('/experience', {
-        company,
-        position,
-        location,
-        startDate,
-        endDate,
-        current: false,
-        description,
-        achievements: [],
-        techStack: techStack.split(',').map((s) => s.trim()).filter(Boolean),
+        company: company.trim(),
+        position: position.trim(),
+        location: location.trim() || 'India',
+        startDate: startDate.trim(),
+        endDate: current ? undefined : endDate.trim(),
+        current,
+        description: description.trim(),
+        achievements: achievementsText
+          .split('\n')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        techStack: techStack
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['experience'] });
       setCompany('');
       setPosition('');
       setDescription('');
+      setAchievementsText('');
       toast.success('Experience added');
     },
-    onError: () => toast.error('Failed to add experience'),
+    onError: (e: any) => toast.error(e?.response?.data?.message ?? 'Failed to add experience'),
   });
 
   const deleteExp = useMutation({
@@ -49,6 +58,7 @@ export default function ExperiencePage() {
       qc.invalidateQueries({ queryKey: ['experience'] });
       toast.success('Experience deleted');
     },
+    onError: (e: any) => toast.error(e?.response?.data?.message ?? 'Failed to delete experience'),
   });
 
   return (
@@ -58,7 +68,7 @@ export default function ExperiencePage() {
           Experience Management
         </h1>
         <p className="text-sm mt-0.5" style={{ color: 'var(--text-3)' }}>
-          Add internships, work experience, and achievements
+          Add internships, training, work experience, and achievements
         </p>
       </div>
 
@@ -69,11 +79,11 @@ export default function ExperiencePage() {
         }}
         className="glass p-5 rounded-xl space-y-4"
       >
-        <div className="grid sm:grid-cols-2 gap-3">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <input
             value={position}
             onChange={(e) => setPosition(e.target.value)}
-            placeholder="Role / Position (e.g. Backend Developer Intern)"
+            placeholder="Role / Position (e.g. MERN Stack Trainee)"
             required
             className="px-3 py-2 rounded-lg text-sm border"
             style={{ background: 'var(--bg-2)', borderColor: 'var(--border)', color: 'var(--text-1)' }}
@@ -82,6 +92,14 @@ export default function ExperiencePage() {
             value={company}
             onChange={(e) => setCompany(e.target.value)}
             placeholder="Company / Organization (e.g. CDAC Patna)"
+            required
+            className="px-3 py-2 rounded-lg text-sm border"
+            style={{ background: 'var(--bg-2)', borderColor: 'var(--border)', color: 'var(--text-1)' }}
+          />
+          <input
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+            placeholder="Location (e.g. Patna, India)"
             required
             className="px-3 py-2 rounded-lg text-sm border"
             style={{ background: 'var(--bg-2)', borderColor: 'var(--border)', color: 'var(--text-1)' }}
@@ -98,9 +116,19 @@ export default function ExperiencePage() {
             value={endDate}
             onChange={(e) => setEndDate(e.target.value)}
             placeholder="End Date"
-            className="px-3 py-2 rounded-lg text-sm border"
+            disabled={current}
+            className="px-3 py-2 rounded-lg text-sm border disabled:opacity-50"
             style={{ background: 'var(--bg-2)', borderColor: 'var(--border)', color: 'var(--text-1)' }}
           />
+          <label className="inline-flex items-center gap-2 text-xs px-2 cursor-pointer" style={{ color: 'var(--text-2)' }}>
+            <input
+              type="checkbox"
+              checked={current}
+              onChange={(e) => setCurrent(e.target.checked)}
+              style={{ accentColor: 'var(--accent)' }}
+            />
+            Current role
+          </label>
         </div>
         <input
           value={techStack}
@@ -110,7 +138,7 @@ export default function ExperiencePage() {
           style={{ background: 'var(--bg-2)', borderColor: 'var(--border)', color: 'var(--text-1)' }}
         />
         <textarea
-          rows={3}
+          rows={2}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="Summary of responsibilities and impact"
@@ -118,10 +146,18 @@ export default function ExperiencePage() {
           className="w-full px-3 py-2 rounded-lg text-sm border"
           style={{ background: 'var(--bg-2)', borderColor: 'var(--border)', color: 'var(--text-1)' }}
         />
+        <textarea
+          rows={3}
+          value={achievementsText}
+          onChange={(e) => setAchievementsText(e.target.value)}
+          placeholder="Key highlights / deliverables (one per line, optional)"
+          className="w-full px-3 py-2 rounded-lg text-sm border"
+          style={{ background: 'var(--bg-2)', borderColor: 'var(--border)', color: 'var(--text-1)' }}
+        />
         <button
           type="submit"
           disabled={createExp.isPending}
-          className="px-4 py-2 rounded-lg text-sm font-medium text-white inline-flex items-center gap-1.5"
+          className="px-4 py-2 rounded-lg text-sm font-medium text-white inline-flex items-center gap-1.5 disabled:opacity-50"
           style={{ background: 'var(--accent)' }}
         >
           <Plus size={15} /> Add Experience
@@ -134,6 +170,8 @@ export default function ExperiencePage() {
         </h2>
         {isLoading ? (
           <p className="text-sm" style={{ color: 'var(--text-3)' }}>Loading...</p>
+        ) : items.length === 0 ? (
+          <p className="text-sm" style={{ color: 'var(--text-3)' }}>No experience entries yet.</p>
         ) : (
           items.map((exp: any) => (
             <div
@@ -154,6 +192,7 @@ export default function ExperiencePage() {
                 type="button"
                 onClick={() => deleteExp.mutate(exp._id)}
                 className="p-1.5 rounded-md text-red-400 hover:bg-red-500/10"
+                title="Delete experience entry"
               >
                 <Trash2 size={14} />
               </button>

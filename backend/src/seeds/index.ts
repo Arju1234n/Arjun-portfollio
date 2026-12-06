@@ -101,12 +101,20 @@ async function seed() {
     await Education.create([
       {
         institution: 'Government Engineering College, Bhojpur',
-        degree: 'Bachelor of Technology',
+        degree: 'B.Tech — Computer Science & Engineering',
         field: 'Computer Science Engineering',
+        location: 'Bhojpur, Bihar, India',
         startYear: '2023',
         endYear: '2027',
         current: true,
         description: 'Final-year B.Tech Computer Science Engineering student studying algorithms, database management systems, operating systems, and software engineering.',
+        relevantCourses: [
+          'Data Structures & Algorithms',
+          'Database Management Systems',
+          'Operating Systems',
+          'Computer Networks',
+          'Software Engineering',
+        ],
         displayOrder: 0,
       },
     ]);

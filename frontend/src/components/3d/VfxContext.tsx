@@ -1,7 +1,6 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 export interface ClickBurst {
   id: number;
@@ -26,7 +25,6 @@ interface VfxContextValue {
 const VfxContext = createContext<VfxContextValue | null>(null);
 
 export function VfxProvider({ children }: { children: React.ReactNode }) {
-  const reducedMotionRef = useReducedMotion();
   const [reducedMotion, setReducedMotion] = useState(false);
   const [webglSupported, setWebglSupported] = useState(true);
   const [quality, setQuality] = useState<'high' | 'mobile'>('high');
@@ -38,10 +36,11 @@ export function VfxProvider({ children }: { children: React.ReactNode }) {
   const nextIdRef = useRef(1);
 
   useEffect(() => {
-    setReducedMotion(
-      Boolean(reducedMotionRef.current) ||
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    );
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setReducedMotion(mq.matches);
+    const onMotionChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+    mq.addEventListener('change', onMotionChange);
+
     try {
       const c = document.createElement('canvas');
       if (!c.getContext('webgl2') && !c.getContext('webgl')) {
@@ -56,7 +55,10 @@ export function VfxProvider({ children }: { children: React.ReactNode }) {
     };
     checkMobile();
     window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
+    return () => {
+      mq.removeEventListener('change', onMotionChange);
+      window.removeEventListener('resize', checkMobile);
+    };
   }, []);
 
   const triggerBurst = useCallback((clientX: number, clientY: number, color = '#38bdf8') => {

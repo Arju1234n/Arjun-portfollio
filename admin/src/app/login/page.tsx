@@ -17,17 +17,31 @@ const schema = z.object({
 type FormData = z.infer<typeof schema>;
 
 export default function LoginPage() {
-  const { login, token } = useAuthStore();
+  const { login, token, user, hasHydrated, loading: authLoading, fetchMe } = useAuthStore();
   const router = useRouter();
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => { if (token) router.replace('/'); }, [token, router]);
+  const isDev = process.env.NODE_ENV === 'development';
 
-  const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
+  useEffect(() => {
+    if (!hasHydrated || !token) return;
+    if (user) {
+      router.replace('/');
+    } else if (!authLoading) {
+      fetchMe();
+    }
+  }, [hasHydrated, token, user, authLoading, fetchMe, router]);
+
+  const { register, handleSubmit, setValue, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: { email: '', password: '', rememberMe: false },
   });
+
+  const fillDevCredentials = () => {
+    setValue('email', 'admin@arjunos.dev', { shouldValidate: true });
+    setValue('password', 'Admin@123456', { shouldValidate: true });
+  };
 
   const onSubmit = async (data: FormData) => {
     setLoading(true);
@@ -74,7 +88,7 @@ export default function LoginPage() {
                 id="login-email"
                 type="email"
                 {...register('email')}
-                placeholder="admin@arjun.dev"
+                placeholder="admin@arjunos.dev"
                 className="w-full pl-9 pr-4 py-2.5 text-sm rounded-lg outline-none transition-all"
                 style={{ background: 'var(--bg-2)', border: `1px solid ${errors.email ? 'var(--red)' : 'var(--border)'}`, color: 'var(--text-1)' }}
               />
@@ -119,6 +133,33 @@ export default function LoginPage() {
           >
             {loading ? <><Loader2 size={15} className="animate-spin" />Signing in…</> : 'Sign In'}
           </button>
+
+          {isDev && (
+            <div
+              className="mt-2 p-3 rounded-lg border text-xs space-y-1.5"
+              style={{
+                background: 'var(--bg-2)',
+                borderColor: 'var(--border)',
+                color: 'var(--text-2)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold uppercase tracking-wider text-[10px]" style={{ color: 'var(--accent-2)' }}>
+                  Local Dev Credentials
+                </span>
+                <button
+                  type="button"
+                  onClick={fillDevCredentials}
+                  className="text-[11px] font-medium hover:underline cursor-pointer"
+                  style={{ color: 'var(--accent-2)' }}
+                >
+                  Auto-fill
+                </button>
+              </div>
+              <p className="font-mono text-[11px]">Email: admin@arjunos.dev</p>
+              <p className="font-mono text-[11px]">Password: Admin@123456</p>
+            </div>
+          )}
         </form>
 
         <p className="text-center text-xs mt-6" style={{ color: 'var(--text-3)' }}>

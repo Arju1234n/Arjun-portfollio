@@ -19,7 +19,7 @@ import {
 import NexusSectionHeader from './ui/NexusSectionHeader';
 import NexusHudPanel from './ui/NexusHudPanel';
 import ProjectsHoloStage from './3d/ProjectsHoloStage';
-import { useFeaturedProjects, type ApiProject } from '@/hooks/usePortfolioData';
+import { useProjects, type ApiProject } from '@/hooks/usePortfolioData';
 
 const STATUS_MAP: Record<string, { label: string; dot: string }> = {
   published: { label: 'LIVE', dot: '#22c55e' },
@@ -254,13 +254,15 @@ function ProjectHoloCard({
   onOpenDetails: () => void;
 }) {
   const status = STATUS_MAP[project.status] ?? { label: project.status.toUpperCase(), dot: '#94a3b8' };
+  const shortCat =
+    project.category && project.category.length <= 28 ? project.category : 'Project System';
 
   return (
     <div onMouseEnter={onHover} onMouseLeave={onLeave}>
       <NexusHudPanel
         enableTilt
         active={isSelected}
-        label={`PRJ_${String(index + 1).padStart(2, '0')} // ${project.category.toUpperCase()}`}
+        label={`PRJ_${String(index + 1).padStart(2, '0')} // ${shortCat.toUpperCase()}`}
         className="h-full flex flex-col cursor-pointer"
         onClick={onOpenDetails}
       >
@@ -276,10 +278,10 @@ function ProjectHoloCard({
                 className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
             ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-[radial-gradient(circle_at_50%_50%,rgba(56,189,248,0.14),transparent_70%)]">
+              <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-[radial-gradient(circle_at_50%_50%,rgba(56,189,248,0.14),transparent_70%)] px-4 text-center">
                 <Cpu size={24} className="text-cyan-400/70" />
-                <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-cyan-300/70">
-                  {project.category}
+                <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-cyan-300/70 line-clamp-1">
+                  {shortCat}
                 </span>
               </div>
             )}
@@ -362,13 +364,15 @@ function ProjectHoloCard({
 }
 
 export default function Projects() {
-  const { data: projects, loading, error, refetch } = useFeaturedProjects();
+  const { data: projects, loading, error, refetch } = useProjects();
   const [activeIdx, setActiveIdx] = useState(0);
   const [hovered, setHovered] = useState(false);
   const [selectedProject, setSelectedProject] = useState<ApiProject | null>(null);
 
-  const featured = projects.filter((p) => p.featured && p.status === 'published');
-  const activePreview = featured[activeIdx] ?? featured[0];
+  const visibleProjects = projects
+    .filter((p) => p.status === 'published')
+    .sort((a, b) => Number(b.featured) - Number(a.featured) || a.displayOrder - b.displayOrder);
+  const activePreview = visibleProjects[activeIdx] ?? visibleProjects[0];
 
   return (
     <section id="projects" className="section-pad bg-transparent relative">
@@ -438,10 +442,10 @@ export default function Projects() {
           </div>
         )}
 
-        {/* Featured 3D Project Cards */}
-        {!loading && featured.length > 0 && (
+        {/* Featured & Published 3D Project Cards */}
+        {!loading && visibleProjects.length > 0 && (
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5 mb-10">
-            {featured.map((p, i) => (
+            {visibleProjects.map((p, i) => (
               <ProjectHoloCard
                 key={p._id}
                 project={p}
@@ -481,10 +485,10 @@ export default function Projects() {
         )}
 
         {/* Honest Empty State */}
-        {!loading && !error && featured.length === 0 && (
+        {!loading && !error && visibleProjects.length === 0 && (
           <div className="border border-cyan-500/20 bg-[#030712]/70 backdrop-blur-xl p-8 mb-10 text-center">
             <p className="font-mono text-sm text-cyan-200">
-              No featured projects published in database yet.
+              No published projects in database yet.
             </p>
             <p className="text-xs text-slate-400 mt-1.5">
               Publish projects (such as SmartClassAI Monitor, AI Dev Team / CodeX, or Hospital

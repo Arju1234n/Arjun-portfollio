@@ -1,10 +1,9 @@
 import { Request, Response, NextFunction } from 'express';
 import multer from 'multer';
-import { cloudinaryV2 as cloudinary, uploadToCloudinary, deleteFromCloudinary } from '../config/cloudinary';
+import { removeStoredFile, storeUploadedFile } from '../config/cloudinary';
 import { Resume } from '../models/Resume';
 import { MediaFile } from '../models/MediaFile';
 import { AppError } from '../middleware/error';
-import { env } from '../config/env';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 
@@ -17,8 +16,7 @@ export const uploadMiddlewares = upload.array('files', 10);
 export async function uploadResume(req: Request, res: Response, next: NextFunction) {
   try {
     if (!req.file) throw new AppError('No file uploaded', 400);
-    if (env.CLOUDINARY_CLOUD_NAME === 'your-cloud-name') throw new AppError('Cloudinary is not configured', 503);
-    const result = await uploadToCloudinary(req.file.buffer, 'portfolio/resume', {
+    const result = await storeUploadedFile(req, req.file, 'portfolio/resume', {
       resource_type: 'raw',
       public_id: `resume_${Date.now()}`,
     });
@@ -28,9 +26,9 @@ export async function uploadResume(req: Request, res: Response, next: NextFuncti
     await Resume.updateMany({}, { isActive: false });
 
     const resume = await Resume.create({
-      fileUrl:    result.secure_url,
+      fileUrl:    result.url,
       fileName:   req.file.originalname,
-      publicId:   result.public_id,
+      publicId:   result.publicId,
       version,
       isActive:   true,
       uploadedBy: req.user!.id,
@@ -63,7 +61,7 @@ export async function deleteResume(req: Request, res: Response, next: NextFuncti
   try {
     const resume = await Resume.findById(req.params.id);
     if (!resume) throw new AppError('Resume not found', 404);
-    await deleteFromCloudinary(resume.publicId, 'raw');
+    await removeStoredFile(resume.publicId, 'raw');
     await resume.deleteOne();
     res.json({ success: true, message: 'Deleted' });
   } catch (err) { next(err); }
@@ -84,19 +82,17 @@ export async function uploadMedia(req: Request, res: Response, next: NextFunctio
   try {
     const files = req.files as Express.Multer.File[];
     if (!files?.length) throw new AppError('No files uploaded', 400);
-    if (env.CLOUDINARY_CLOUD_NAME === 'your-cloud-name') throw new AppError('Cloudinary is not configured', 503);
     const { folder = 'general' } = req.body;
 
     const uploaded = await Promise.all(
       files.map(async (file) => {
         const isImage = file.mimetype.startsWith('image/');
-        const result = await uploadToCloudinary(file.buffer, `portfolio/${folder}`, {
+        const result = await storeUploadedFile(req, file, `portfolio/${folder}`, {
           resource_type: isImage ? 'image' : 'raw',
-          use_filename:  true,
         });
         return MediaFile.create({
-          url:        result.secure_url,
-          publicId:   result.public_id,
+          url:        result.url,
+          publicId:   result.publicId,
           name:       file.originalname,
           folder,
           type:       isImage ? 'image' : (file.mimetype === 'application/pdf' ? 'pdf' : 'document'),
@@ -135,7 +131,7 @@ export async function deleteMedia(req: Request, res: Response, next: NextFunctio
   try {
     const media = await MediaFile.findById(req.params.id);
     if (!media) throw new AppError('Media not found', 404);
-    await deleteFromCloudinary(media.publicId, media.type === 'image' ? 'image' : 'raw');
+    await removeStoredFile(media.publicId, media.type === 'image' ? 'image' : 'raw');
     await media.deleteOne();
     res.json({ success: true, message: 'Deleted' });
   } catch (err) { next(err); }

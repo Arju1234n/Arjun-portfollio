@@ -93,11 +93,11 @@ export default function NexusHudPanel({
 
       {/* Top hairline telemetry bar */}
       {label && (
-        <div className="relative z-10 flex items-center justify-between px-5 py-2 border-b border-cyan-500/15 bg-cyan-950/15">
-          <span className="font-mono text-[10px] tracking-[0.24em] uppercase text-cyan-300/80">
+        <div className="relative z-10 flex items-center justify-between gap-3 px-5 py-2 border-b border-cyan-500/15 bg-cyan-950/15">
+          <span className="font-mono text-[10px] tracking-[0.24em] uppercase text-cyan-300/80 truncate min-w-0">
             {label}
           </span>
-          <span className="flex items-center gap-1.5 font-mono text-[10px] text-cyan-400/70">
+          <span className="flex items-center gap-1.5 font-mono text-[10px] text-cyan-400/70 flex-shrink-0">
             <span className="w-1.5 h-1.5 rounded-full bg-cyan-400/80" />
             ONLINE
           </span>

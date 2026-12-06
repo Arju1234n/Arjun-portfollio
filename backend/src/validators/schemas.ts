@@ -19,8 +19,11 @@ export const profileSchema = z.object({
 });
 
 export const contactMessageSchema = z.object({
-  name: z.string().min(2, 'Name must be at least 2 characters').max(120),
-  email: z.string().email('Valid email is required'),
-  subject: z.string().max(200).optional().default('Portfolio Inquiry'),
-  message: z.string().min(10, 'Message must be at least 10 characters').max(5000),
+  name: z.string().trim().min(2, 'Name must be at least 2 characters').max(120),
+  email: z.string().trim().email('Valid email is required'),
+  subject: z.string().trim().max(200).optional().default('Portfolio Inquiry'),
+  projectType: z.string().trim().max(120).optional(),
+  budget: z.string().trim().max(120).optional(),
+  timeline: z.string().trim().max(120).optional(),
+  message: z.string().trim().min(10, 'Message must be at least 10 characters').max(5000),
 });

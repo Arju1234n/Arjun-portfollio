@@ -34,7 +34,7 @@ const projectSchema = new Schema<IProject>(
   {
     title:            { type: String, required: true, trim: true },
     slug:             { type: String, required: true, unique: true, lowercase: true },
-    shortDescription: { type: String, required: true },
+    shortDescription: { type: String, default: '', trim: true },
     fullDescription:  { type: String, default: '' },
     category:         { type: String, default: 'web' },
     status:           { type: String, enum: ['draft', 'published', 'archived'], default: 'draft' },

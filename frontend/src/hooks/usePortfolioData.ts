@@ -38,9 +38,9 @@ function useFetch<T>(path: string, fallback: T, options: { refreshMs?: number } 
           setError(null);
           setLoad(false);
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (!cancelled) {
-          const errorMsg = err?.message || 'Unknown error';
+          const errorMsg = err instanceof Error ? err.message : 'Unknown error';
           setError(errorMsg);
           setLoad(false);
         }
@@ -48,13 +48,10 @@ function useFetch<T>(path: string, fallback: T, options: { refreshMs?: number } 
     };
     
     fetchData();
-    const onFocus = () => fetchData();
-    window.addEventListener('focus', onFocus);
     const interval = options.refreshMs ? window.setInterval(fetchData, options.refreshMs) : undefined;
     
     return () => {
       cancelled = true;
-      window.removeEventListener('focus', onFocus);
       if (interval) window.clearInterval(interval);
     };
   }, [options.refreshMs, path, reloadTick]);
@@ -187,9 +184,12 @@ export interface ApiProfile {
 export interface ApiEducation {
   _id: string;
   degree: string;
+  field?: string;
   institution: string;
-  location: string;
-  startDate: string;
+  location?: string;
+  startYear?: string;
+  endYear?: string;
+  startDate?: string;
   endDate?: string;
   current: boolean;
   description: string;

@@ -14,21 +14,30 @@ export default function Education() {
   const { data: apiEducation } = useEducation();
 
   const items = apiEducation.length
-    ? apiEducation.map((e) => ({
-        id: e._id,
-        degree: e.degree,
-        institution: e.institution,
-        location: e.location,
-        period: e.current
-          ? `${e.startDate}–${e.endDate || 'Present'}`
-          : e.endDate
-            ? `${e.startDate}–${e.endDate}`
-            : e.startDate,
-        description: e.description,
-        relevantCourses: e.relevantCourses?.length
-          ? e.relevantCourses
-          : EDUCATION_DATA[0].relevantCourses,
-      }))
+    ? apiEducation.map((e) => {
+        const start = e.startYear || e.startDate || '2023';
+        const end = e.endYear || e.endDate;
+        const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const degreeTitle =
+          e.field && !normalize(e.degree).includes(normalize(e.field))
+            ? `${e.degree} — ${e.field}`
+            : e.degree;
+        return {
+          id: e._id,
+          degree: degreeTitle,
+          institution: e.institution,
+          location: e.location || 'Bhojpur, Bihar, India',
+          period: e.current
+            ? `${start}–${end || 'Present'}`
+            : end
+              ? `${start}–${end}`
+              : start,
+          description: e.description || EDUCATION_DATA[0].description,
+          relevantCourses: e.relevantCourses?.length
+            ? e.relevantCourses
+            : EDUCATION_DATA[0].relevantCourses,
+        };
+      })
     : EDUCATION_DATA;
 
   return (

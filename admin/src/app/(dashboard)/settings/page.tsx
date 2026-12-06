@@ -9,6 +9,8 @@ export default function SettingsPage() {
   const qc = useQueryClient();
   const [siteTitle, setSiteTitle] = useState('');
   const [metaDescription, setMetaDescription] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [enableTracking, setEnableTracking] = useState(true);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
 
@@ -19,19 +21,32 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (settings) {
-      setSiteTitle(settings.siteTitle ?? '');
-      setMetaDescription(settings.metaDescription ?? '');
+      setSiteTitle(settings.seo?.metaTitle ?? settings.siteTitle ?? '');
+      setMetaDescription(settings.seo?.metaDescription ?? settings.metaDescription ?? '');
+      setContactEmail(settings.footer?.contactEmail ?? '');
+      setEnableTracking(settings.analytics?.enableTracking ?? true);
     }
   }, [settings]);
 
   const saveSettings = useMutation({
     mutationFn: () =>
-      api.patch('/settings', { siteTitle, metaDescription }),
+      api.patch('/settings', {
+        seo: {
+          metaTitle: siteTitle.trim(),
+          metaDescription: metaDescription.trim(),
+        },
+        footer: {
+          contactEmail: contactEmail.trim(),
+        },
+        analytics: {
+          enableTracking,
+        },
+      }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['settings'] });
       toast.success('Settings saved');
     },
-    onError: () => toast.error('Failed to save settings'),
+    onError: (e: any) => toast.error(e?.response?.data?.message ?? 'Failed to save settings'),
   });
 
   const changePassword = useMutation({
@@ -42,7 +57,7 @@ export default function SettingsPage() {
       setNewPassword('');
       toast.success('Password updated');
     },
-    onError: () => toast.error('Failed to update password'),
+    onError: (e: any) => toast.error(e?.response?.data?.message ?? 'Failed to update password'),
   });
 
   return (
@@ -87,19 +102,43 @@ export default function SettingsPage() {
             rows={3}
             value={metaDescription}
             onChange={(e) => setMetaDescription(e.target.value)}
-            placeholder="Portfolio of Arjun Gond..."
+            placeholder="Portfolio of Arjun Gond — Software Engineering, Generative AI & Cloud."
             className="w-full px-3 py-2 rounded-lg text-sm border"
             style={{ background: 'var(--bg-2)', borderColor: 'var(--border)', color: 'var(--text-1)' }}
           />
         </div>
-        <button
-          type="submit"
-          disabled={saveSettings.isPending}
-          className="px-4 py-2 rounded-lg text-sm font-medium text-white inline-flex items-center gap-1.5"
-          style={{ background: 'var(--accent)' }}
-        >
-          <Save size={15} /> Save Settings
-        </button>
+        <div>
+          <label className="block text-xs mb-1" style={{ color: 'var(--text-3)' }}>
+            Public Contact Email
+          </label>
+          <input
+            type="email"
+            value={contactEmail}
+            onChange={(e) => setContactEmail(e.target.value)}
+            placeholder="kumararjun5230@gmail.com"
+            className="w-full px-3 py-2 rounded-lg text-sm border"
+            style={{ background: 'var(--bg-2)', borderColor: 'var(--border)', color: 'var(--text-1)' }}
+          />
+        </div>
+        <label className="inline-flex items-center gap-2 text-xs cursor-pointer" style={{ color: 'var(--text-2)' }}>
+          <input
+            type="checkbox"
+            checked={enableTracking}
+            onChange={(e) => setEnableTracking(e.target.checked)}
+            style={{ accentColor: 'var(--accent)' }}
+          />
+          Enable pageview analytics tracking
+        </label>
+        <div>
+          <button
+            type="submit"
+            disabled={saveSettings.isPending}
+            className="px-4 py-2 rounded-lg text-sm font-medium text-white inline-flex items-center gap-1.5 disabled:opacity-50"
+            style={{ background: 'var(--accent)' }}
+          >
+            <Save size={15} /> Save Settings
+          </button>
+        </div>
       </form>
 
       {/* Admin Password */}
@@ -137,7 +176,7 @@ export default function SettingsPage() {
         <button
           type="submit"
           disabled={changePassword.isPending}
-          className="px-4 py-2 rounded-lg text-sm font-medium text-white inline-flex items-center gap-1.5"
+          className="px-4 py-2 rounded-lg text-sm font-medium text-white inline-flex items-center gap-1.5 disabled:opacity-50"
           style={{ background: 'var(--accent)' }}
         >
           Update Password
