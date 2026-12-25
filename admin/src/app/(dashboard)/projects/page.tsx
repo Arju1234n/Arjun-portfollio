@@ -150,6 +150,8 @@ function toForm(project: any): ProjectForm {
 function SortableRow({ project, onEdit, onDelete, onDuplicate, onToggleFeatured, onPublish, onDraft }: any) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: project._id });
   const projectUrl = `${FRONTEND_URL}/projects/${project.slug}`;
+  const thumbSrc = project.coverImage || project.gallery?.[0] || '';
+  const [thumbBroken, setThumbBroken] = useState(false);
 
   return (
     <div
@@ -157,12 +159,19 @@ function SortableRow({ project, onEdit, onDelete, onDuplicate, onToggleFeatured,
       style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }}
       className={cn('glass-sm p-4 grid gap-3 lg:grid-cols-[28px_72px_1.5fr_110px_110px_1fr_130px_210px] items-center group', isDragging && 'ring-1 ring-[var(--accent)]')}
     >
-      <button {...attributes} {...listeners} className="cursor-grab active:cursor-grabbing" style={{ color: 'var(--text-3)' }} aria-label={`Reorder ${project.title}`}>
+      <button {...attributes} {...listeners} className="cursor-grab active:cursor-grabbing" style={{ color: 'var(--text-3)' }} aria-label={`Reorder ${project.title}`} title="Drag to reorder">
         <GripVertical size={16} />
       </button>
-      <div className="h-14 w-full rounded-lg overflow-hidden bg-[var(--bg-3)] border border-[var(--border)]">
-        {project.coverImage ? (
-          <img src={project.coverImage} alt="" className="h-full w-full object-cover" />
+      <div className="h-14 w-full rounded-lg overflow-hidden bg-[var(--bg-3)] border border-[var(--border)] flex items-center justify-center">
+        {thumbSrc && !thumbBroken ? (
+          <img
+            src={thumbSrc}
+            alt=""
+            onError={() => setThumbBroken(true)}
+            className="h-full w-full object-cover"
+          />
+        ) : thumbBroken ? (
+          <span className="text-[10px] text-amber-300 font-mono">404</span>
         ) : null}
       </div>
       <div className="min-w-0">
@@ -182,26 +191,26 @@ function SortableRow({ project, onEdit, onDelete, onDuplicate, onToggleFeatured,
       <p className="text-xs" style={{ color: 'var(--text-3)' }}>{project.updatedAt ? new Date(project.updatedAt).toLocaleDateString() : 'Not saved'}</p>
       <div className="flex items-center justify-end gap-1">
         {project.status !== 'published' ? (
-          <button onClick={() => onPublish(project)} className="p-1.5 rounded-lg hover:bg-[var(--bg-3)]" style={{ color: 'var(--text-3)' }} aria-label={`Publish ${project.title}`}>
+          <button onClick={() => onPublish(project)} className="p-1.5 rounded-lg hover:bg-[var(--bg-3)]" style={{ color: 'var(--text-3)' }} aria-label={`Publish ${project.title}`} title="Publish">
             <Eye size={13} />
           </button>
         ) : (
-          <button onClick={() => onDraft(project)} className="p-1.5 rounded-lg hover:bg-[var(--bg-3)]" style={{ color: 'var(--text-3)' }} aria-label={`Move ${project.title} to draft`}>
+          <button onClick={() => onDraft(project)} className="p-1.5 rounded-lg hover:bg-[var(--bg-3)]" style={{ color: 'var(--text-3)' }} aria-label={`Move ${project.title} to draft`} title="Move to draft">
             <X size={13} />
           </button>
         )}
         {project.slug && (
-          <a href={projectUrl} target="_blank" rel="noreferrer" className="p-1.5 rounded-lg hover:bg-[var(--bg-3)]" style={{ color: 'var(--text-3)' }} aria-label={`View ${project.title}`}>
+          <a href={projectUrl} target="_blank" rel="noreferrer" className="p-1.5 rounded-lg hover:bg-[var(--bg-3)]" style={{ color: 'var(--text-3)' }} aria-label={`View ${project.title}`} title="Open live page">
             <ExternalLink size={13} />
           </a>
         )}
-        <button onClick={() => onDuplicate(project)} className="p-1.5 rounded-lg hover:bg-[var(--bg-3)]" style={{ color: 'var(--text-3)' }} aria-label={`Duplicate ${project.title}`}>
+        <button onClick={() => onDuplicate(project)} className="p-1.5 rounded-lg hover:bg-[var(--bg-3)]" style={{ color: 'var(--text-3)' }} aria-label={`Duplicate ${project.title}`} title="Duplicate project">
           <Copy size={13} />
         </button>
-        <button onClick={() => onEdit(project)} className="p-1.5 rounded-lg hover:bg-[var(--bg-3)]" style={{ color: 'var(--text-3)' }} aria-label={`Edit ${project.title}`}>
+        <button onClick={() => onEdit(project)} className="p-1.5 rounded-lg hover:bg-[var(--bg-3)]" style={{ color: 'var(--text-3)' }} aria-label={`Edit ${project.title}`} title="Edit project & upload images">
           <Pencil size={13} />
         </button>
-        <button onClick={() => onDelete(project)} className="p-1.5 rounded-lg hover:bg-[var(--bg-3)]" style={{ color: 'var(--red)' }} aria-label={`Delete ${project.title}`}>
+        <button onClick={() => onDelete(project)} className="p-1.5 rounded-lg hover:bg-[var(--bg-3)]" style={{ color: 'var(--red)' }} aria-label={`Delete ${project.title}`} title="Delete project">
           <Trash2 size={13} />
         </button>
       </div>
@@ -376,6 +385,74 @@ export default function ProjectsPage() {
     },
   });
 
+  const uploadCoverNowMut = useMutation({
+    mutationFn: async () => {
+      if (!editTarget?._id || !coverFile) throw new Error('Select a cover image first');
+      const body = new FormData();
+      body.append('image', coverFile);
+      setUploadStatus({ label: `Uploading cover image (${coverFile.name})...`, progress: 0 });
+      const res = await api.post(`/projects/${editTarget._id}/cover-image`, body, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        onUploadProgress: (evt) => {
+          const pct = evt.total ? Math.round((evt.loaded / evt.total) * 100) : 50;
+          setUploadStatus({ label: `Uploading cover image (${coverFile.name})...`, progress: pct });
+        },
+      });
+      return res.data.data;
+    },
+    onSuccess: (data) => {
+      setUploadStatus(null);
+      setCoverFile(null);
+      setClearCover(false);
+      if (coverInputRef.current) coverInputRef.current.value = '';
+      if (data?.url) {
+        setForm((f) => ({ ...f, coverImage: data.url }));
+        setBrokenUrls((b) => ({ ...b, [data.url]: false }));
+      }
+      if (data?.project) setEditTarget(data.project);
+      qc.invalidateQueries({ queryKey: ['projects'] });
+      toast.success('Cover image uploaded to Cloudinary');
+    },
+    onError: (e: any) => {
+      setUploadStatus(null);
+      toast.error(e?.response?.data?.message ?? e?.message ?? 'Cover upload failed');
+    },
+  });
+
+  const uploadGalleryNowMut = useMutation({
+    mutationFn: async () => {
+      if (!editTarget?._id || !galleryFiles.length) throw new Error('Select gallery images first');
+      const body = new FormData();
+      galleryFiles.forEach((file) => body.append('images', file));
+      setUploadStatus({ label: `Uploading ${galleryFiles.length} gallery image(s)...`, progress: 0 });
+      const res = await api.post(`/projects/${editTarget._id}/gallery-images`, body, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        onUploadProgress: (evt) => {
+          const pct = evt.total ? Math.round((evt.loaded / evt.total) * 100) : 50;
+          setUploadStatus({ label: `Uploading ${galleryFiles.length} gallery image(s)...`, progress: pct });
+        },
+      });
+      return res.data.data;
+    },
+    onSuccess: (data) => {
+      setUploadStatus(null);
+      setGalleryFiles([]);
+      if (galleryInputRef.current) galleryInputRef.current.value = '';
+      if (Array.isArray(data?.project?.gallery)) {
+        setForm((f) => ({ ...f, gallery: data.project.gallery }));
+      } else if (Array.isArray(data?.urls)) {
+        setForm((f) => ({ ...f, gallery: [...f.gallery, ...data.urls] }));
+      }
+      if (data?.project) setEditTarget(data.project);
+      qc.invalidateQueries({ queryKey: ['projects'] });
+      toast.success('Gallery screenshots uploaded to Cloudinary');
+    },
+    onError: (e: any) => {
+      setUploadStatus(null);
+      toast.error(e?.response?.data?.message ?? e?.message ?? 'Gallery upload failed');
+    },
+  });
+
   const deleteMut = useMutation({
     mutationFn: (id: string) => api.delete(`/projects/${id}`),
     onSuccess: () => { toast.success('Project deleted'); qc.invalidateQueries({ queryKey: ['projects'] }); setDeleteTarget(null); },
@@ -455,7 +532,15 @@ export default function ProjectsPage() {
   };
 
   const save = (status?: Status) => {
-    if (submittingRef.current || createMut.isPending || updateMut.isPending) return;
+    if (
+      submittingRef.current ||
+      createMut.isPending ||
+      updateMut.isPending ||
+      uploadCoverNowMut.isPending ||
+      uploadGalleryNowMut.isPending
+    ) {
+      return;
+    }
 
     const nextStatus = status ?? form.status;
     const errors: { title?: string; shortDescription?: string } = {};
@@ -489,7 +574,7 @@ export default function ProjectsPage() {
     reorderMut.mutate(reordered.map((p: any, i: number) => ({ id: p._id, displayOrder: i })));
   };
 
-  const busy = createMut.isPending || updateMut.isPending;
+  const busy = createMut.isPending || updateMut.isPending || uploadCoverNowMut.isPending || uploadGalleryNowMut.isPending;
   const activeCoverPreview = coverPreviewUrl || (!clearCover ? form.coverImage : '');
 
   return (
@@ -669,17 +754,33 @@ export default function ProjectsPage() {
                 </div>
               )}
 
-              <label className="flex items-center gap-2 px-3 py-2.5 rounded-lg cursor-pointer" style={{ background: 'var(--bg-2)', border: '1px solid var(--border)', color: 'var(--text-2)' }}>
-                <Upload size={14} />
-                <span className="text-sm truncate">{coverFile ? coverFile.name : activeCoverPreview ? 'Replace cover image' : 'Upload cover image'}</span>
-                <input
-                  ref={coverInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
-                  className="hidden"
-                  onChange={e => handleCoverFileSelect(e.target.files?.[0] ?? null)}
-                />
-              </label>
+              <div className="flex flex-wrap gap-2 items-center">
+                <label className="flex-1 min-w-44 flex items-center gap-2 px-3 py-2.5 rounded-lg cursor-pointer" style={{ background: 'var(--bg-2)', border: '1px solid var(--border)', color: 'var(--text-2)' }}>
+                  <Upload size={14} />
+                  <span className="text-sm truncate">{coverFile ? coverFile.name : activeCoverPreview ? 'Replace cover image' : 'Upload cover image'}</span>
+                  <input
+                    ref={coverInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                    className="hidden"
+                    onChange={e => handleCoverFileSelect(e.target.files?.[0] ?? null)}
+                  />
+                </label>
+                {modal === 'edit' && coverFile && (
+                  <Button
+                    size="sm"
+                    loading={uploadCoverNowMut.isPending}
+                    onClick={() => uploadCoverNowMut.mutate()}
+                  >
+                    Upload Cover Now
+                  </Button>
+                )}
+              </div>
+              {coverFile && modal === 'create' && (
+                <p className="text-[11px]" style={{ color: 'var(--accent-2)' }}>
+                  Selected for upload — click Publish or Save Project below to finish.
+                </p>
+              )}
               <Input
                 label="Or Cover URL"
                 id="project-cover-url"
@@ -697,18 +798,34 @@ export default function ProjectsPage() {
               <label className="text-xs font-medium uppercase tracking-wider flex items-center gap-1.5" style={{ color: 'var(--text-3)' }}>
                 <ImageIcon size={13} /> Gallery Images
               </label>
-              <label className="flex items-center gap-2 px-3 py-2.5 rounded-lg cursor-pointer" style={{ background: 'var(--bg-2)', border: '1px solid var(--border)', color: 'var(--text-2)' }}>
-                <Upload size={14} />
-                <span className="text-sm">{galleryFiles.length ? `${galleryFiles.length} new selected` : 'Add gallery images'}</span>
-                <input
-                  ref={galleryInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
-                  multiple
-                  className="hidden"
-                  onChange={e => handleGalleryFileSelect(Array.from(e.target.files ?? []))}
-                />
-              </label>
+              <div className="flex flex-wrap gap-2 items-center">
+                <label className="flex-1 min-w-44 flex items-center gap-2 px-3 py-2.5 rounded-lg cursor-pointer" style={{ background: 'var(--bg-2)', border: '1px solid var(--border)', color: 'var(--text-2)' }}>
+                  <Upload size={14} />
+                  <span className="text-sm">{galleryFiles.length ? `${galleryFiles.length} new selected` : 'Add gallery images'}</span>
+                  <input
+                    ref={galleryInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                    multiple
+                    className="hidden"
+                    onChange={e => handleGalleryFileSelect(Array.from(e.target.files ?? []))}
+                  />
+                </label>
+                {modal === 'edit' && galleryFiles.length > 0 && (
+                  <Button
+                    size="sm"
+                    loading={uploadGalleryNowMut.isPending}
+                    onClick={() => uploadGalleryNowMut.mutate()}
+                  >
+                    Upload Gallery Now
+                  </Button>
+                )}
+              </div>
+              {galleryFiles.length > 0 && modal === 'create' && (
+                <p className="text-[11px]" style={{ color: 'var(--accent-2)' }}>
+                  {galleryFiles.length} screenshot(s) queued — click Publish or Save Project below to finish.
+                </p>
+              )}
 
               {(form.gallery.length > 0 || galleryPreviewUrls.length > 0) && (
                 <div className="grid grid-cols-3 gap-2">

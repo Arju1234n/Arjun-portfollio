@@ -110,6 +110,7 @@ const normalizeProjectPayload = (
 ) => {
   const payload = pick(body, PROJECT_FIELDS);
   for (const field of ['githubUrl', 'liveUrl', 'docsUrl', 'coverImage']) {
+    if (typeof payload[field] === 'string') payload[field] = payload[field].trim();
     if (payload[field] === '') delete payload[field];
     if (payload[field] && !isValidUrl(payload[field])) {
       throw new AppError(`${field} must be a valid URL`, 400);

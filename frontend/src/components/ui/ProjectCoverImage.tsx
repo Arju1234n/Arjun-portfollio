@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Cpu } from 'lucide-react';
 
 interface ProjectCoverImageProps {
@@ -18,10 +18,14 @@ export default function ProjectCoverImage({
   fallbackLabel,
   iconSize = 24,
 }: ProjectCoverImageProps) {
-  const src = coverImage || gallery?.[0] || '';
-  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const candidates = useMemo(
+    () => Array.from(new Set([coverImage, ...(gallery ?? [])].filter((u): u is string => Boolean(u)))),
+    [coverImage, gallery]
+  );
+  const [failedMap, setFailedMap] = useState<Record<string, boolean>>({});
+  const activeSrc = candidates.find((u) => !failedMap[u]);
 
-  if (!src || failedSrc === src) {
+  if (!activeSrc) {
     return (
       <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-[radial-gradient(circle_at_50%_50%,rgba(56,189,248,0.14),transparent_70%)] px-4 text-center">
         <Cpu size={iconSize} className="text-cyan-400/75" />
@@ -35,10 +39,10 @@ export default function ProjectCoverImage({
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={src}
+      src={activeSrc}
       alt={title}
       loading="lazy"
-      onError={() => setFailedSrc(src)}
+      onError={() => setFailedMap((prev) => ({ ...prev, [activeSrc]: true }))}
       className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
     />
   );
