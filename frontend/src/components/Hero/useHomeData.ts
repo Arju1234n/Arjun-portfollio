@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch, API_BASE_URL } from '@/lib/api';
 import type { ApiProfile, ApiProject, ApiResume } from '@/hooks/usePortfolioData';
 
-const FOCUS_REFETCH_COOLDOWN_MS = 5000;
-const AUTO_REFRESH_MS = 60000;
+const FOCUS_REFETCH_COOLDOWN_MS = 1000;
+const AUTO_REFRESH_MS = 20000;
 
 export interface HomeDataState {
   featuredProjects: ApiProject[];
@@ -113,12 +113,14 @@ export function useHomeData(): HomeDataState {
     loadProjects(false);
     const interval = window.setInterval(() => loadProjects(true), AUTO_REFRESH_MS);
     window.addEventListener('focus', onFocusOrVisible);
+    window.addEventListener('pageshow', onFocusOrVisible);
     document.addEventListener('visibilitychange', onFocusOrVisible);
 
     return () => {
       cancelled = true;
       window.clearInterval(interval);
       window.removeEventListener('focus', onFocusOrVisible);
+      window.removeEventListener('pageshow', onFocusOrVisible);
       document.removeEventListener('visibilitychange', onFocusOrVisible);
     };
   }, [projectsRetryTick]);
@@ -160,12 +162,14 @@ export function useHomeData(): HomeDataState {
     loadResumeAndProfile(false);
     const interval = window.setInterval(() => loadResumeAndProfile(true), AUTO_REFRESH_MS);
     window.addEventListener('focus', onFocusOrVisible);
+    window.addEventListener('pageshow', onFocusOrVisible);
     document.addEventListener('visibilitychange', onFocusOrVisible);
 
     return () => {
       cancelled = true;
       window.clearInterval(interval);
       window.removeEventListener('focus', onFocusOrVisible);
+      window.removeEventListener('pageshow', onFocusOrVisible);
       document.removeEventListener('visibilitychange', onFocusOrVisible);
     };
   }, []);

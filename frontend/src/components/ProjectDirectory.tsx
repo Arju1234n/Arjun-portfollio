@@ -5,16 +5,19 @@ import Link from 'next/link';
 import { BookOpen, ExternalLink, Github, Search, Star, ArrowLeft, RefreshCw } from 'lucide-react';
 import type { ApiProject } from '@/hooks/usePortfolioData';
 import { apiFetch } from '@/lib/api';
+import { withMediaVersion } from '@/lib/media';
 
 const PAGE_SIZE = 9;
 
 function ProjectCard({ project }: { project: ApiProject }) {
+  const coverSrc = withMediaVersion(project.coverImage, project.updatedAt);
+
   return (
     <article className="surface overflow-hidden hover-lift flex flex-col min-h-full">
-      <Link href={`/projects/${project.slug}`} className="block aspect-[16/10] bg-[var(--surface-2)] overflow-hidden">
-        {project.coverImage ? (
+      <Link href={`/projects/${project.slug}`} prefetch={false} className="block aspect-[16/10] bg-[var(--surface-2)] overflow-hidden">
+        {coverSrc ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={project.coverImage} alt={project.title} loading="lazy" className="h-full w-full object-cover transition-transform duration-300 hover:scale-[1.02]" />
+          <img key={coverSrc} src={coverSrc} alt={project.title} decoding="async" className="h-full w-full object-cover transition-transform duration-300 hover:scale-[1.02]" />
         ) : (
           <div className="h-full w-full flex items-center justify-center text-sm" style={{ color: 'var(--text-3)' }}>
             {project.category}
@@ -23,7 +26,7 @@ function ProjectCard({ project }: { project: ApiProject }) {
       </Link>
       <div className="p-5 flex flex-col flex-1">
         <div className="flex items-start justify-between gap-3">
-          <Link href={`/projects/${project.slug}`} className="text-lg font-semibold tracking-tight hover:text-[var(--accent)] transition-colors" style={{ color: 'var(--text-1)' }}>
+          <Link href={`/projects/${project.slug}`} prefetch={false} className="text-lg font-semibold tracking-tight hover:text-[var(--accent)] transition-colors" style={{ color: 'var(--text-1)' }}>
             {project.title}
           </Link>
           {project.featured && (
@@ -85,9 +88,14 @@ export default function ProjectDirectory({ projects: initialProjects, error: ini
   };
 
   useEffect(() => {
+    setProjects(initialProjects);
+  }, [initialProjects]);
+
+  useEffect(() => {
     let cancelled = false;
 
     const sync = async () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       try {
         const nextProjects = await apiFetch<ApiProject[]>('/projects?status=published&limit=100');
         if (!cancelled) {
@@ -99,13 +107,18 @@ export default function ProjectDirectory({ projects: initialProjects, error: ini
       }
     };
 
-    const interval = window.setInterval(sync, 30000);
+    sync();
+    const interval = window.setInterval(sync, 20000);
     window.addEventListener('focus', sync);
+    window.addEventListener('pageshow', sync);
+    document.addEventListener('visibilitychange', sync);
 
     return () => {
       cancelled = true;
       window.clearInterval(interval);
       window.removeEventListener('focus', sync);
+      window.removeEventListener('pageshow', sync);
+      document.removeEventListener('visibilitychange', sync);
     };
   }, []);
 

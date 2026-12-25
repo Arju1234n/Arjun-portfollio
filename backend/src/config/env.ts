@@ -33,6 +33,7 @@ const envSchema = z.object({
   CORS_ORIGINS: trimmedDefault('http://localhost:3000,http://localhost:5173'),
   FRONTEND_URL: trimmedDefault('http://localhost:3000'),
   ADMIN_URL: trimmedDefault('http://localhost:5173'),
+  REVALIDATE_SECRET: z.string().trim().optional().default(''),
   RATE_LIMIT_WINDOW_MS: trimmedDefault('900000'),
   RATE_LIMIT_MAX: trimmedDefault('500'),
   CONTACT_RATE_LIMIT_MAX: trimmedDefault('5'),

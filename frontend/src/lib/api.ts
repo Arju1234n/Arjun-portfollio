@@ -22,7 +22,9 @@ function resolveClientApiBase(): string {
 export const API_BASE_URL = resolveClientApiBase();
 
 export async function apiFetch<T>(path: string, retries = 1): Promise<T> {
-  const url = `${API_BASE_URL}${path}`;
+  const base = `${API_BASE_URL}${path}`;
+  const sep = base.includes('?') ? '&' : '?';
+  const url = `${base}${sep}_ts=${Date.now()}`;
   try {
     const res = await fetch(url, {
       cache: 'no-store',

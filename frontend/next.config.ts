@@ -15,9 +15,26 @@ const nextConfig: NextConfig = {
     ],
   },
 
-  // Security HTTP headers applied to all routes
+  // Security HTTP headers applied to all routes + no-store on dynamic HTML/RSC documents
   async headers() {
+    const noStoreHeaders = [
+      { key: 'Cache-Control', value: 'no-store, no-cache, must-revalidate, proxy-revalidate' },
+      { key: 'Pragma', value: 'no-cache' },
+      { key: 'Expires', value: '0' },
+    ];
     return [
+      {
+        source: '/',
+        headers: noStoreHeaders,
+      },
+      {
+        source: '/projects',
+        headers: noStoreHeaders,
+      },
+      {
+        source: '/projects/:path*',
+        headers: noStoreHeaders,
+      },
       {
         source: '/(.*)',
         headers: [

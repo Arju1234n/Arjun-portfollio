@@ -41,10 +41,13 @@ export async function serverFetch<T>(
     throw new Error('Portfolio API URL is not configured.');
   }
 
-  const url = `${base}${path}`;
+  const baseUrl = `${base}${path}`;
+  const sep = baseUrl.includes('?') ? '&' : '?';
+  const url = `${baseUrl}${sep}_ts=${Date.now()}`;
   const res = await fetch(url, {
     ...options,
     cache: 'no-store',
+    next: { revalidate: 0 },
     signal:
       typeof AbortSignal !== 'undefined' && AbortSignal.timeout
         ? AbortSignal.timeout(8000)

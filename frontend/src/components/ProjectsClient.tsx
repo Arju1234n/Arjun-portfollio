@@ -5,6 +5,7 @@ import React from 'react';
 import { Github, ExternalLink, ArrowRight, Star } from 'lucide-react';
 import Reveal from './Reveal';
 import type { ApiProject } from '@/hooks/usePortfolioData';
+import { withMediaVersion } from '@/lib/media';
 
 /* Map backend status ('published','draft','archived') → display label */
 const STATUS_MAP: Record<string, { label: string; color: string }> = {
@@ -27,6 +28,8 @@ function FeaturedCard({ project, index }: { project: ApiProject; index: number }
   const status  = STATUS_MAP[project.status] ?? { label: project.status, color: 'var(--text-3)' };
   const gradient = GRADIENTS[index % GRADIENTS.length];
 
+  const coverSrc = withMediaVersion(project.coverImage, project.updatedAt);
+
   return (
     <Reveal>
       <article className="surface overflow-hidden hover-lift" style={{ minHeight: '260px' }}>
@@ -35,16 +38,17 @@ function FeaturedCard({ project, index }: { project: ApiProject; index: number }
           <div
             className={`relative flex-shrink-0 md:w-72 lg:w-96 flex items-center justify-center min-h-[180px] bg-gradient-to-br ${gradient}`}
           >
-            {project.coverImage && (
+            {coverSrc && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={project.coverImage}
+                key={coverSrc}
+                src={coverSrc}
                 alt={project.title}
                 className="w-full h-full object-cover absolute inset-0"
               />
             )}
             <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/10 to-white/0" />
-            {!project.coverImage && (
+            {!coverSrc && (
               <span className="text-sm font-semibold uppercase tracking-wider text-white/80 relative z-10">
                 {project.category}
               </span>

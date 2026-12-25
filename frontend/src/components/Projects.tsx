@@ -20,6 +20,7 @@ import NexusHudPanel from './ui/NexusHudPanel';
 import ProjectCoverImage from './ui/ProjectCoverImage';
 import ProjectsHoloStage from './3d/ProjectsHoloStage';
 import { useProjects, type ApiProject } from '@/hooks/usePortfolioData';
+import { withMediaVersion } from '@/lib/media';
 
 const STATUS_MAP: Record<string, { label: string; dot: string }> = {
   published: { label: 'LIVE', dot: '#22c55e' },
@@ -34,10 +35,14 @@ function ProjectDetailModal({
   project: ApiProject;
   onClose: () => void;
 }) {
-  const screenshots = [project.coverImage, ...(project.gallery ?? [])].filter(
-    Boolean
-  ) as string[];
+  const screenshots = [project.coverImage, ...(project.gallery ?? [])]
+    .map((shot) => withMediaVersion(shot, project.updatedAt))
+    .filter(Boolean);
   const [activeShot, setActiveShot] = useState(0);
+
+  useEffect(() => {
+    setActiveShot(0);
+  }, [project._id, project.coverImage, project.updatedAt]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -115,7 +120,8 @@ function ProjectDetailModal({
               <div className="aspect-[16/9] border border-cyan-500/25 bg-[#050b18] overflow-hidden">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={screenshots[activeShot]}
+                  key={screenshots[activeShot] ?? screenshots[0]}
+                  src={screenshots[activeShot] ?? screenshots[0]}
                   alt={`${project.title} screenshot ${activeShot + 1}`}
                   className="w-full h-full object-cover"
                 />
@@ -132,7 +138,7 @@ function ProjectDetailModal({
                       }`}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={shot} alt="" className="w-full h-full object-cover" />
+                      <img key={shot} src={shot} alt="" className="w-full h-full object-cover" />
                     </button>
                   ))}
                 </div>
@@ -271,7 +277,7 @@ function ProjectHoloCard({
           <div className="relative aspect-[16/9] bg-[#050b18] border-b border-cyan-500/20 overflow-hidden group">
             <ProjectCoverImage
               coverImage={project.coverImage}
-              gallery={project.gallery}
+              updatedAt={project.updatedAt}
               title={project.title}
               fallbackLabel={shortCat}
               iconSize={24}
@@ -358,12 +364,15 @@ export default function Projects() {
   const { data: projects, loading, error, refetch } = useProjects();
   const [activeIdx, setActiveIdx] = useState(0);
   const [hovered, setHovered] = useState(false);
-  const [selectedProject, setSelectedProject] = useState<ApiProject | null>(null);
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
 
   const visibleProjects = projects
     .filter((p) => p.status === 'published')
     .sort((a, b) => Number(b.featured) - Number(a.featured) || a.displayOrder - b.displayOrder);
   const activePreview = visibleProjects[activeIdx] ?? visibleProjects[0];
+  const selectedProject = selectedProjectId
+    ? (visibleProjects.find((p) => p._id === selectedProjectId) ?? null)
+    : null;
 
   return (
     <section id="projects" className="section-pad bg-transparent relative">
@@ -410,7 +419,7 @@ export default function Projects() {
                 <div className="flex flex-wrap gap-2 pt-1">
                   <button
                     type="button"
-                    onClick={() => setSelectedProject(activePreview)}
+                    onClick={() => setSelectedProjectId(activePreview._id)}
                     className="inline-flex items-center gap-1.5 px-4 py-2 bg-cyan-400 text-slate-950 font-mono text-xs font-semibold uppercase tracking-wider hover:bg-cyan-300 cursor-pointer"
                   >
                     <Eye size={14} /> Inspect Active Project
@@ -447,7 +456,7 @@ export default function Projects() {
                   setHovered(true);
                 }}
                 onLeave={() => setHovered(false)}
-                onOpenDetails={() => setSelectedProject(p)}
+                onOpenDetails={() => setSelectedProjectId(p._id)}
               />
             ))}
           </div>
@@ -492,7 +501,7 @@ export default function Projects() {
       {selectedProject && (
         <ProjectDetailModal
           project={selectedProject}
-          onClose={() => setSelectedProject(null)}
+          onClose={() => setSelectedProjectId(null)}
         />
       )}
     </section>

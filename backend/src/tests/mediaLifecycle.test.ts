@@ -87,8 +87,8 @@ describe('Cloudinary Media Lifecycle & No-Duplicate Uploads (Scenarios 1–7)', 
       status: 'draft',
       coverImage: undefined as string | undefined,
       coverImagePublicId: undefined as string | undefined,
-      gallery: [] as string[],
-      galleryPublicIds: [] as string[],
+      gallery: ['https://res.cloudinary.com/test-cloud/image/upload/v1/portfolio/projects/keep-gallery-0.png'] as string[],
+      galleryPublicIds: ['portfolio/projects/keep-gallery-0'] as string[],
     };
 
     jest.spyOn(Project, 'exists').mockResolvedValue(null);
@@ -160,6 +160,9 @@ describe('Cloudinary Media Lifecycle & No-Duplicate Uploads (Scenarios 1–7)', 
     expect(uploadSpy).toHaveBeenCalledTimes(1);
     expect(projectStore.coverImage).toBe(coverRes2.body.data.url);
     expect(projectStore.coverImagePublicId).toBe(coverRes2.body.data.publicId);
+    expect(projectStore.gallery).toEqual([
+      'https://res.cloudinary.com/test-cloud/image/upload/v1/portfolio/projects/keep-gallery-0.png',
+    ]);
     expect(removeSpy).toHaveBeenCalledTimes(1);
     expect(removeSpy).toHaveBeenCalledWith(firstPublicId, 'image');
   });

@@ -3,6 +3,7 @@ import multer from 'multer';
 import slugify from 'slugify';
 import { Project } from '../models/Project';
 import { AppError } from '../middleware/error';
+import { env } from '../config/env';
 import {
   ALLOWED_IMAGE_MIMES,
   extractCloudinaryPublicId,
@@ -10,6 +11,23 @@ import {
   resolveLocalUploadPath,
   storeUploadedFile,
 } from '../config/cloudinary';
+
+function notifyFrontendRevalidate(slug?: string): void {
+  if (env.NODE_ENV === 'test') return;
+  const secret = env.REVALIDATE_SECRET?.trim();
+  const baseUrl = env.FRONTEND_URL?.trim().replace(/\/$/, '');
+  if (!secret || !baseUrl) return;
+
+  fetch(`${baseUrl}/api/revalidate`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-revalidate-secret': secret,
+    },
+    body: JSON.stringify(slug ? { slug } : {}),
+    signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined,
+  }).catch(() => {});
+}
 
 const imageUpload = multer({
   storage: multer.memoryStorage(),
@@ -215,6 +233,7 @@ export async function createProject(req: Request, res: Response, next: NextFunct
     }
     const count = await Project.countDocuments();
     const project = await Project.create({ ...payload, title, slug, displayOrder: payload.displayOrder ?? count });
+    notifyFrontendRevalidate(project.slug);
     res.status(201).json({ success: true, data: project });
   } catch (err) {
     next(err);
@@ -318,6 +337,7 @@ export async function updateProject(req: Request, res: Response, next: NextFunct
       await removeUnusedProjectMedia(String(req.params.id), cleanupCandidates);
     }
 
+    notifyFrontendRevalidate(project.slug);
     res.json({ success: true, data: project });
   } catch (err) {
     next(err);
@@ -336,6 +356,7 @@ export async function deleteProject(req: Request, res: Response, next: NextFunct
       ...project.gallery.map((u, idx) => project.galleryPublicIds?.[idx] || resolveDeletableTarget(u) || undefined),
     ];
     await removeUnusedProjectMedia(String(req.params.id), targets);
+    notifyFrontendRevalidate(project.slug);
     res.json({ success: true, message: 'Project deleted' });
   } catch (err) {
     next(err);
@@ -347,6 +368,7 @@ export async function reorderProjects(req: Request, res: Response, next: NextFun
   try {
     const { order }: { order: { id: string; displayOrder: number }[] } = req.body;
     await Promise.all(order.map(({ id, displayOrder }) => Project.findByIdAndUpdate(id, { displayOrder })));
+    notifyFrontendRevalidate();
     res.json({ success: true, message: 'Reordered' });
   } catch (err) {
     next(err);
@@ -361,6 +383,7 @@ export async function publishProject(req: Request, res: Response, next: NextFunc
       { new: true },
     );
     if (!project) throw new AppError('Project not found', 404);
+    notifyFrontendRevalidate(project.slug);
     res.json({ success: true, data: project });
   } catch (err) {
     next(err);
@@ -371,6 +394,7 @@ export async function draftProject(req: Request, res: Response, next: NextFuncti
   try {
     const project = await Project.findByIdAndUpdate(req.params.id, { status: 'draft' }, { new: true });
     if (!project) throw new AppError('Project not found', 404);
+    notifyFrontendRevalidate(project.slug);
     res.json({ success: true, data: project });
   } catch (err) {
     next(err);
@@ -383,6 +407,7 @@ export async function toggleFeaturedProject(req: Request, res: Response, next: N
     if (!project) throw new AppError('Project not found', 404);
     project.featured = typeof req.body.featured === 'boolean' ? req.body.featured : !project.featured;
     await project.save();
+    notifyFrontendRevalidate(project.slug);
     res.json({ success: true, data: project });
   } catch (err) {
     next(err);
@@ -433,6 +458,7 @@ export async function uploadCoverImage(req: Request, res: Response, next: NextFu
       await removeUnusedProjectMedia(String(req.params.id), [oldTarget]);
     }
 
+    notifyFrontendRevalidate(project.slug);
     res.status(201).json({
       success: true,
       data: { url: result.url, publicId: result.publicId, project },
@@ -496,6 +522,7 @@ export async function uploadGalleryImages(req: Request, res: Response, next: Nex
       throw dbErr;
     }
 
+    notifyFrontendRevalidate(project.slug);
     res.status(201).json({ success: true, data: { urls, publicIds, project } });
   } catch (err) {
     next(err);

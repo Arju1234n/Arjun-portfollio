@@ -13,7 +13,7 @@ export { apiFetch } from '@/lib/api';
 
 // ─── Shared helper ────────────────────────────────────────────────────────────
 
-const FOCUS_REFETCH_COOLDOWN_MS = 5000;
+const FOCUS_REFETCH_COOLDOWN_MS = 1000;
 
 function useFetch<T>(path: string, fallback: T, options: { refreshMs?: number } = {}) {
   const [data, setData] = useState<T>(fallback);
@@ -72,12 +72,14 @@ function useFetch<T>(path: string, fallback: T, options: { refreshMs?: number } 
       ? window.setInterval(() => fetchData(true), options.refreshMs)
       : undefined;
     window.addEventListener('focus', handleVisibilityOrFocus);
+    window.addEventListener('pageshow', handleVisibilityOrFocus);
     document.addEventListener('visibilitychange', handleVisibilityOrFocus);
 
     return () => {
       cancelled = true;
       if (interval) window.clearInterval(interval);
       window.removeEventListener('focus', handleVisibilityOrFocus);
+      window.removeEventListener('pageshow', handleVisibilityOrFocus);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
   }, [options.refreshMs, path, reloadTick]);
@@ -284,8 +286,8 @@ export function useHero()           { return useFetch<ApiHero>('/hero', HERO_FAL
 export function useAbout()          { return useFetch<ApiAbout>('/about', ABOUT_FALLBACK, { refreshMs: 60000 }); }
 export function useExperience()     { return useFetch<ApiExperience[]>('/experience', EXPERIENCE_FALLBACK, { refreshMs: 60000 }); }
 export function useEducation()      { return useFetch<ApiEducation[]>('/education', EDUCATION_FALLBACK, { refreshMs: 60000 }); }
-export function useProjects()        { return useFetch<ApiProject[]>('/projects?status=published&limit=100', PROJECT_FALLBACK, { refreshMs: 30000 }); }
-export function useFeaturedProjects(){ return useFetch<ApiProject[]>('/projects/featured', PROJECT_FALLBACK, { refreshMs: 30000 }); }
+export function useProjects()        { return useFetch<ApiProject[]>('/projects?status=published&limit=100', PROJECT_FALLBACK, { refreshMs: 20000 }); }
+export function useFeaturedProjects(){ return useFetch<ApiProject[]>('/projects/featured', PROJECT_FALLBACK, { refreshMs: 20000 }); }
 export function useSkillCategories(){ return useFetch<ApiSkillCategory[]>('/skills/categories', SKILL_CATEGORY_FALLBACK, { refreshMs: 60000 }); }
 export function useSkills()         { return useFetch<ApiSkill[]>('/skills', SKILL_FALLBACK, { refreshMs: 60000 }); }
 export function useCertifications() { return useFetch<ApiCertification[]>('/certifications', CERTIFICATION_FALLBACK, { refreshMs: 60000 }); }

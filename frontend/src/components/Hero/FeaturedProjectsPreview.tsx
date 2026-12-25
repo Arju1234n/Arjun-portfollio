@@ -111,7 +111,7 @@ export default function FeaturedProjectsPreview({
                   <div className="relative aspect-[16/9] bg-[#050b18] border-b border-cyan-500/20 overflow-hidden group">
                     <ProjectCoverImage
                       coverImage={project.coverImage}
-                      gallery={project.gallery}
+                      updatedAt={project.updatedAt}
                       title={project.title}
                       fallbackLabel={shortCat}
                       iconSize={22}
@@ -175,6 +175,7 @@ export default function FeaturedProjectsPreview({
 
                       <Link
                         href={`/projects/${project.slug}`}
+                        prefetch={false}
                         className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-wider text-cyan-300 hover:text-cyan-200 transition-colors"
                       >
                         Details <ArrowRight size={12} />
