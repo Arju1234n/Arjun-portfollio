@@ -28,7 +28,7 @@ export async function apiFetch<T>(path: string): Promise<T> {
       cache: 'no-store',
       signal:
         typeof AbortSignal !== 'undefined' && AbortSignal.timeout
-          ? AbortSignal.timeout(3500)
+          ? AbortSignal.timeout(15000)
           : undefined,
       headers: {
         'Content-Type': 'application/json',

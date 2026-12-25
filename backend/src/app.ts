@@ -68,6 +68,7 @@ app.use(
   '/uploads',
   (_req, res, next) => {
     res.removeHeader('X-Frame-Options');
+    res.removeHeader('Content-Security-Policy');
     next();
   },
   express.static(UPLOADS_ROOT)

@@ -320,10 +320,24 @@ export default function ResumeAndCredentialsPage() {
                 style={{ borderColor: r.isActive ? 'var(--accent)' : 'var(--border)', background: 'var(--bg-2)' }}
               >
                 <div>
-                  <p className="text-sm font-medium" style={{ color: 'var(--text-1)' }}>
-                    {r.fileName} (v{r.version})
-                  </p>
-                  <p className="text-xs" style={{ color: 'var(--text-3)' }}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-medium" style={{ color: 'var(--text-1)' }}>
+                      {r.fileName} (v{r.version})
+                    </p>
+                    <span
+                      className="text-[10px] px-2 py-0.5 rounded-full font-medium border"
+                      style={
+                        String(r.publicId ?? '').startsWith('local:')
+                          ? { borderColor: 'rgba(245,158,11,0.45)', color: '#fbbf24', background: 'rgba(245,158,11,0.1)' }
+                          : { borderColor: 'rgba(34,197,94,0.4)', color: '#4ade80', background: 'rgba(34,197,94,0.1)' }
+                      }
+                    >
+                      {String(r.publicId ?? '').startsWith('local:')
+                        ? 'Local storage (add CLOUDINARY_* on Render)'
+                        : 'Cloudinary'}
+                    </span>
+                  </div>
+                  <p className="text-xs mt-0.5" style={{ color: 'var(--text-3)' }}>
                     Downloads: {r.downloadCount ?? 0} {r.isActive ? '· Active' : ''}
                   </p>
                 </div>

@@ -274,7 +274,7 @@ const PROFILE_FALLBACK: ApiProfile = {
 
 // ─── Exported hooks ───────────────────────────────────────────────────────────
 
-export function useProfile()        { return useFetch<ApiProfile>('/profile', PROFILE_FALLBACK); }
+export function useProfile()        { return useFetch<ApiProfile>('/profile', PROFILE_FALLBACK, { refreshMs: 60000 }); }
 export function useHero()           { return useFetch<ApiHero>('/hero', HERO_FALLBACK); }
 export function useAbout()          { return useFetch<ApiAbout>('/about', ABOUT_FALLBACK); }
 export function useExperience()     { return useFetch<ApiExperience[]>('/experience', EXPERIENCE_FALLBACK); }
@@ -285,4 +285,4 @@ export function useSkillCategories(){ return useFetch<ApiSkillCategory[]>('/skil
 export function useSkills()         { return useFetch<ApiSkill[]>('/skills', SKILL_FALLBACK); }
 export function useCertifications() { return useFetch<ApiCertification[]>('/certifications', CERTIFICATION_FALLBACK); }
 export function useStats()          { return useFetch<ApiStat[]>('/stats', STAT_FALLBACK); }
-export function useResume()         { return useFetch<ApiResume[]>('/resume', RESUME_FALLBACK); }
+export function useResume()         { return useFetch<ApiResume[]>('/resume', RESUME_FALLBACK, { refreshMs: 60000 }); }

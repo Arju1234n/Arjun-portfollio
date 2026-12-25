@@ -127,6 +127,7 @@ export async function serveResumeFile(req: Request, res: Response, next: NextFun
 
     const safeFileName = fileName.replace(/["\r\n]/g, '');
     res.removeHeader('X-Frame-Options');
+    res.removeHeader('Content-Security-Policy');
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader(

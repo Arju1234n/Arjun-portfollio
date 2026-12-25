@@ -241,6 +241,7 @@ describe('Cloudinary Media Lifecycle & No-Duplicate Uploads (Scenarios 1–7)', 
     const dlRes = await request(app).get('/api/v1/resume/file?download=1&v=2');
     expect(dlRes.status).toBe(200);
     expect(dlRes.headers['content-type']).toContain('application/pdf');
+    expect(dlRes.headers['content-security-policy']).toBeUndefined();
     expect(dlRes.headers['content-disposition']).toContain('attachment');
     expect(dlRes.headers['content-disposition']).toContain('resume-v2.pdf');
     expect(privateUrlSpy).toHaveBeenCalledTimes(1);
