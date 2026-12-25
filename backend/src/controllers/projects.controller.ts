@@ -239,6 +239,20 @@ export async function updateProject(req: Request, res: Response, next: NextFunct
     if (!previous) throw new AppError('Project not found', 404);
 
     const clearCover = req.body?.clearCoverImage === true || req.body?.coverImage === null;
+    const clearedFields: Record<string, 1> = {};
+    for (const field of ['githubUrl', 'liveUrl', 'docsUrl'] as const) {
+      if (
+        req.body?.[field] === null ||
+        (typeof req.body?.[field] === 'string' && req.body[field].trim() === '')
+      ) {
+        clearedFields[field] = 1;
+      }
+    }
+    if (clearCover) {
+      clearedFields.coverImage = 1;
+      clearedFields.coverImagePublicId = 1;
+    }
+
     const updates = normalizeProjectPayload(req.body, {
       status: previous.status,
       shortDescription: previous.shortDescription,
@@ -251,16 +265,11 @@ export async function updateProject(req: Request, res: Response, next: NextFunct
     }
 
     const updateDoc: Record<string, any> = { ...updates };
-    let mongoUpdate: any = updateDoc;
 
     // Preserve coverImagePublicId when coverImage URL has not changed
     if (clearCover) {
       delete updateDoc.coverImage;
       delete updateDoc.coverImagePublicId;
-      mongoUpdate = {
-        $set: updateDoc,
-        $unset: { coverImage: 1, coverImagePublicId: 1 },
-      };
     } else if (typeof updates.coverImage === 'string') {
       if (updates.coverImage === previous.coverImage) {
         delete updateDoc.coverImagePublicId;
@@ -278,6 +287,11 @@ export async function updateProject(req: Request, res: Response, next: NextFunct
         return resolveDeletableTarget(url) ?? '';
       });
     }
+
+    const mongoUpdate: any =
+      Object.keys(clearedFields).length > 0
+        ? { $set: updateDoc, $unset: clearedFields }
+        : updateDoc;
 
     const project = await Project.findByIdAndUpdate(req.params.id, mongoUpdate, {
       new: true,

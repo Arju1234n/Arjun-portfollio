@@ -35,33 +35,35 @@ const FOCUS_TABS = [
 ] as const;
 
 export default function About() {
-  const { data: about } = useAbout();
+  const { data: about, hasLoaded } = useAbout();
   const [activeTab, setActiveTab] = useState<'overview' | 'interests'>('overview');
 
-  const timeline = about.timeline?.length
-    ? about.timeline
-    : [
-        {
-          year: '2023',
-          event:
-            'Began B.Tech in Computer Science & Engineering at Government Engineering College, Bhojpur (2023–2027).',
-        },
-        {
-          year: '2024',
-          event:
-            'Built full-stack web applications and REST APIs using React, Node.js, Express.js, and MongoDB.',
-        },
-        {
-          year: '2025',
-          event:
-            'Completed MERN Stack Training at CDAC Patna and collaborated on a Hospital Management System capstone.',
-        },
-        {
-          year: 'Now',
-          event:
-            'Final-year CSE student engineering AI-powered products with LLMs, RAG, AI Agents, and Cloud & DevOps.',
-        },
-      ];
+  const fallbackTimeline = [
+    {
+      year: '2023',
+      event:
+        'Began B.Tech in Computer Science & Engineering at Government Engineering College, Bhojpur (2023–2027).',
+    },
+    {
+      year: '2024',
+      event:
+        'Built full-stack web applications and REST APIs using React, Node.js, Express.js, and MongoDB.',
+    },
+    {
+      year: '2025',
+      event:
+        'Completed MERN Stack Training at CDAC Patna and collaborated on a Hospital Management System capstone.',
+    },
+    {
+      year: 'Now',
+      event:
+        'Final-year CSE student engineering AI-powered products with LLMs, RAG, AI Agents, and Cloud & DevOps.',
+    },
+  ];
+
+  const timeline = hasLoaded
+    ? (Array.isArray(about.timeline) ? about.timeline : [])
+    : fallbackTimeline;
 
   const normalizedBio =
     about.bio &&
@@ -165,6 +167,11 @@ export default function About() {
           <Reveal>
             <NexusHudPanel label="CHRONOLOGY // DEV_TIMELINE" className="h-full">
               <div className="p-6 sm:p-8">
+                {timeline.length === 0 ? (
+                  <p className="font-mono text-xs text-slate-400">
+                    No timeline milestones published yet.
+                  </p>
+                ) : (
                 <div className="relative pl-6 border-l border-cyan-500/30 space-y-6">
                   {timeline.map(({ year, event }, idx) => {
                     const isCurrent = idx === timeline.length - 1;
@@ -192,6 +199,7 @@ export default function About() {
                     );
                   })}
                 </div>
+                )}
               </div>
             </NexusHudPanel>
           </Reveal>

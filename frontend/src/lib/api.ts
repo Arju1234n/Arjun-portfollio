@@ -21,14 +21,14 @@ function resolveClientApiBase(): string {
 
 export const API_BASE_URL = resolveClientApiBase();
 
-export async function apiFetch<T>(path: string): Promise<T> {
+export async function apiFetch<T>(path: string, retries = 1): Promise<T> {
   const url = `${API_BASE_URL}${path}`;
   try {
     const res = await fetch(url, {
       cache: 'no-store',
       signal:
         typeof AbortSignal !== 'undefined' && AbortSignal.timeout
-          ? AbortSignal.timeout(15000)
+          ? AbortSignal.timeout(25000)
           : undefined,
       headers: {
         'Content-Type': 'application/json',
@@ -43,6 +43,12 @@ export async function apiFetch<T>(path: string): Promise<T> {
     }
     return json.data as T;
   } catch (err: unknown) {
+    const isTransient =
+      err instanceof Error && (err.name === 'TimeoutError' || err instanceof TypeError);
+    if (isTransient && retries > 0) {
+      await new Promise((r) => setTimeout(r, 800));
+      return apiFetch<T>(path, retries - 1);
+    }
     if (err instanceof Error && err.name === 'TimeoutError') {
       throw new Error('Request timed out while connecting to the portfolio API. Please retry.', {
         cause: err,

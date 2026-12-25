@@ -15,6 +15,7 @@ import router from './routes';
 
 const app = express();
 app.set('trust proxy', 1);
+app.set('etag', false);
 
 const allowedOrigins = Array.from(
   new Set(
@@ -73,6 +74,14 @@ app.use(
   },
   express.static(UPLOADS_ROOT)
 );
+
+// Prevent stale HTTP/CDN/browser caching on dynamic portfolio and CMS responses
+app.use('/api/v1', (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  next();
+});
 
 // Routes
 app.use('/api/v1', router);

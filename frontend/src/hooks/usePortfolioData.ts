@@ -5,7 +5,7 @@
 // Components keep small fallback data so they render immediately while the API
 // call completes. Project data itself stays API-only.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '@/lib/api';
 
 // Re-export for convenience
@@ -13,11 +13,16 @@ export { apiFetch } from '@/lib/api';
 
 // ─── Shared helper ────────────────────────────────────────────────────────────
 
+const FOCUS_REFETCH_COOLDOWN_MS = 5000;
+
 function useFetch<T>(path: string, fallback: T, options: { refreshMs?: number } = {}) {
   const [data, setData] = useState<T>(fallback);
   const [loading, setLoad] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
+  const lastFetchedAtRef = useRef(0);
+  const isFetchingRef = useRef(false);
 
   const refetch = useCallback(() => {
     setReloadTick((t) => t + 1);
@@ -25,18 +30,24 @@ function useFetch<T>(path: string, fallback: T, options: { refreshMs?: number } 
 
   useEffect(() => {
     let cancelled = false;
-    
-    const fetchData = async () => {
+
+    const fetchData = async (silent = false) => {
+      if (isFetchingRef.current) return;
+      isFetchingRef.current = true;
       try {
-        setLoad(true);
+        if (!silent) {
+          setLoad(true);
+        }
         setError(null);
-        
+
         const result = await apiFetch<T>(path);
-        
+
         if (!cancelled) {
           setData(result);
+          setHasLoaded(true);
           setError(null);
           setLoad(false);
+          lastFetchedAtRef.current = Date.now();
         }
       } catch (err: unknown) {
         if (!cancelled) {
@@ -44,19 +55,34 @@ function useFetch<T>(path: string, fallback: T, options: { refreshMs?: number } 
           setError(errorMsg);
           setLoad(false);
         }
+      } finally {
+        isFetchingRef.current = false;
       }
     };
-    
-    fetchData();
-    const interval = options.refreshMs ? window.setInterval(fetchData, options.refreshMs) : undefined;
-    
+
+    const handleVisibilityOrFocus = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (Date.now() - lastFetchedAtRef.current >= FOCUS_REFETCH_COOLDOWN_MS) {
+        fetchData(true);
+      }
+    };
+
+    fetchData(false);
+    const interval = options.refreshMs
+      ? window.setInterval(() => fetchData(true), options.refreshMs)
+      : undefined;
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
     return () => {
       cancelled = true;
       if (interval) window.clearInterval(interval);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
   }, [options.refreshMs, path, reloadTick]);
 
-  return { data, loading, error, refetch };
+  return { data, loading, error, hasLoaded, refetch };
 }
 
 // ─── API types (mirrors backend models) ──────────────────────────────────────
@@ -227,28 +253,7 @@ const ABOUT_FALLBACK: ApiAbout = {
   ],
 };
 
-const EXPERIENCE_FALLBACK: ApiExperience[] = [
-  {
-    _id: 'cdac-mern',
-    company: 'CDAC Patna',
-    position: 'MERN Stack Training & Capstone Project',
-    location: 'Patna, India',
-    startDate: 'June 2025',
-    endDate: 'July 2025',
-    current: false,
-    description:
-      'Completed hands-on MERN Stack training and collaborated on a Hospital Management System as a capstone project.',
-    achievements: [
-      'Developed backend APIs using Node.js and Express.js.',
-      'Implemented authentication and role-based access.',
-      'Worked with MongoDB for application data management.',
-      'Collaborated on dashboard and appointment-management features.',
-    ],
-    techStack: ['MongoDB', 'Express.js', 'React', 'Node.js', 'REST APIs', 'Authentication & RBAC', 'Git'],
-    color: 'from-sky-500 to-violet-500',
-    displayOrder: 0,
-  },
-];
+const EXPERIENCE_FALLBACK: ApiExperience[] = [];
 
 const PROJECT_FALLBACK: ApiProject[] = [];
 
@@ -275,14 +280,14 @@ const PROFILE_FALLBACK: ApiProfile = {
 // ─── Exported hooks ───────────────────────────────────────────────────────────
 
 export function useProfile()        { return useFetch<ApiProfile>('/profile', PROFILE_FALLBACK, { refreshMs: 60000 }); }
-export function useHero()           { return useFetch<ApiHero>('/hero', HERO_FALLBACK); }
-export function useAbout()          { return useFetch<ApiAbout>('/about', ABOUT_FALLBACK); }
-export function useExperience()     { return useFetch<ApiExperience[]>('/experience', EXPERIENCE_FALLBACK); }
-export function useEducation()      { return useFetch<ApiEducation[]>('/education', EDUCATION_FALLBACK); }
+export function useHero()           { return useFetch<ApiHero>('/hero', HERO_FALLBACK, { refreshMs: 60000 }); }
+export function useAbout()          { return useFetch<ApiAbout>('/about', ABOUT_FALLBACK, { refreshMs: 60000 }); }
+export function useExperience()     { return useFetch<ApiExperience[]>('/experience', EXPERIENCE_FALLBACK, { refreshMs: 60000 }); }
+export function useEducation()      { return useFetch<ApiEducation[]>('/education', EDUCATION_FALLBACK, { refreshMs: 60000 }); }
 export function useProjects()        { return useFetch<ApiProject[]>('/projects?status=published&limit=100', PROJECT_FALLBACK, { refreshMs: 30000 }); }
 export function useFeaturedProjects(){ return useFetch<ApiProject[]>('/projects/featured', PROJECT_FALLBACK, { refreshMs: 30000 }); }
-export function useSkillCategories(){ return useFetch<ApiSkillCategory[]>('/skills/categories', SKILL_CATEGORY_FALLBACK); }
-export function useSkills()         { return useFetch<ApiSkill[]>('/skills', SKILL_FALLBACK); }
-export function useCertifications() { return useFetch<ApiCertification[]>('/certifications', CERTIFICATION_FALLBACK); }
-export function useStats()          { return useFetch<ApiStat[]>('/stats', STAT_FALLBACK); }
+export function useSkillCategories(){ return useFetch<ApiSkillCategory[]>('/skills/categories', SKILL_CATEGORY_FALLBACK, { refreshMs: 60000 }); }
+export function useSkills()         { return useFetch<ApiSkill[]>('/skills', SKILL_FALLBACK, { refreshMs: 60000 }); }
+export function useCertifications() { return useFetch<ApiCertification[]>('/certifications', CERTIFICATION_FALLBACK, { refreshMs: 60000 }); }
+export function useStats()          { return useFetch<ApiStat[]>('/stats', STAT_FALLBACK, { refreshMs: 60000 }); }
 export function useResume()         { return useFetch<ApiResume[]>('/resume', RESUME_FALLBACK, { refreshMs: 60000 }); }

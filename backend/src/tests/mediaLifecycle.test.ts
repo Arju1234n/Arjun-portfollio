@@ -100,6 +100,11 @@ describe('Cloudinary Media Lifecycle & No-Duplicate Uploads (Scenarios 1–7)', 
     jest.spyOn(Project, 'findById').mockImplementation((() => Promise.resolve({ ...projectStore })) as any);
     jest.spyOn(Project, 'findByIdAndUpdate').mockImplementation(((_id: any, update: any) => {
       Object.assign(projectStore, update?.$set ?? update);
+      if (update?.$unset) {
+        for (const key of Object.keys(update.$unset)) {
+          delete projectStore[key];
+        }
+      }
       return Promise.resolve({ ...projectStore });
     }) as any);
 
@@ -319,5 +324,59 @@ describe('Cloudinary Media Lifecycle & No-Duplicate Uploads (Scenarios 1–7)', 
       .send({ headline: 'Full-Stack & AI Engineer' });
     expect(profRes.status).toBe(200);
     expect(uploadSpy).not.toHaveBeenCalled();
+  });
+
+  it('Scenario 8: sets no-store cache headers on /api/v1 and unsets cleared project URLs on PATCH', async () => {
+    const projectStore: any = {
+      _id: 'proj_clear',
+      title: 'Clearable Links',
+      slug: 'clearable-links',
+      shortDescription: 'Summary',
+      fullDescription: '',
+      status: 'published',
+      githubUrl: 'https://github.com/test/repo',
+      liveUrl: 'https://example.com/demo',
+      docsUrl: 'https://example.com/docs',
+      gallery: [],
+      galleryPublicIds: [],
+    };
+
+    jest.spyOn(Project, 'find').mockReturnValue({
+      sort: jest.fn().mockReturnValue({
+        skip: jest.fn().mockReturnValue({
+          limit: jest.fn().mockResolvedValue([projectStore]),
+        }),
+      }),
+    } as any);
+    jest.spyOn(Project, 'countDocuments').mockResolvedValue(1);
+    jest.spyOn(Project, 'findById').mockResolvedValue({ ...projectStore } as any);
+    jest.spyOn(Project, 'findByIdAndUpdate').mockImplementation(((_id: any, update: any) => {
+      Object.assign(projectStore, update?.$set ?? update);
+      if (update?.$unset) {
+        for (const key of Object.keys(update.$unset)) {
+          delete projectStore[key];
+        }
+      }
+      return Promise.resolve({ ...projectStore });
+    }) as any);
+
+    const listRes = await request(app).get('/api/v1/projects?status=published');
+    expect(listRes.status).toBe(200);
+    expect(listRes.headers['cache-control']).toContain('no-store');
+    expect(listRes.headers.etag).toBeUndefined();
+
+    const clearRes = await request(app)
+      .patch('/api/v1/projects/proj_clear')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        githubUrl: '',
+        liveUrl: '',
+        docsUrl: '',
+      });
+
+    expect(clearRes.status).toBe(200);
+    expect(clearRes.body.data.githubUrl).toBeUndefined();
+    expect(clearRes.body.data.liveUrl).toBeUndefined();
+    expect(clearRes.body.data.docsUrl).toBeUndefined();
   });
 });

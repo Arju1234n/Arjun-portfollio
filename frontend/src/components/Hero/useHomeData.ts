@@ -1,8 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch, API_BASE_URL } from '@/lib/api';
 import type { ApiProfile, ApiProject, ApiResume } from '@/hooks/usePortfolioData';
+
+const FOCUS_REFETCH_COOLDOWN_MS = 5000;
+const AUTO_REFRESH_MS = 60000;
 
 export interface HomeDataState {
   featuredProjects: ApiProject[];
@@ -66,6 +69,8 @@ export function useHomeData(): HomeDataState {
   const [resumes, setResumes] = useState<ApiResume[]>([]);
   const [profile, setProfile] = useState<ApiProfile | null>(null);
   const [resumeLoading, setResumeLoading] = useState(true);
+  const lastProjectsFetchRef = useRef(0);
+  const lastResumeFetchRef = useRef(0);
 
   const retryProjects = useCallback(() => {
     setProjectsRetryTick((t) => t + 1);
@@ -74,16 +79,17 @@ export function useHomeData(): HomeDataState {
   useEffect(() => {
     let cancelled = false;
 
-    const loadProjects = async () => {
+    const loadProjects = async (silent = false) => {
       try {
-        setProjectsLoading(true);
+        if (!silent) setProjectsLoading(true);
         setProjectsError(null);
         const list = await apiFetch<ApiProject[]>('/projects?status=published&limit=24');
         if (!cancelled) {
           setProjects(Array.isArray(list) ? list : []);
+          lastProjectsFetchRef.current = Date.now();
         }
       } catch (err: unknown) {
-        if (!cancelled) {
+        if (!cancelled && !silent) {
           setProjectsError(
             err instanceof Error
               ? err.message
@@ -91,24 +97,38 @@ export function useHomeData(): HomeDataState {
           );
         }
       } finally {
-        if (!cancelled) {
+        if (!cancelled && !silent) {
           setProjectsLoading(false);
         }
       }
     };
 
-    loadProjects();
+    const onFocusOrVisible = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (Date.now() - lastProjectsFetchRef.current >= FOCUS_REFETCH_COOLDOWN_MS) {
+        loadProjects(true);
+      }
+    };
+
+    loadProjects(false);
+    const interval = window.setInterval(() => loadProjects(true), AUTO_REFRESH_MS);
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+
     return () => {
       cancelled = true;
+      window.clearInterval(interval);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
     };
   }, [projectsRetryTick]);
 
   useEffect(() => {
     let cancelled = false;
 
-    const loadResumeAndProfile = async () => {
+    const loadResumeAndProfile = async (silent = false) => {
       try {
-        setResumeLoading(true);
+        if (!silent) setResumeLoading(true);
         const [resumeRes, profileRes] = await Promise.allSettled([
           apiFetch<ApiResume[]>('/resume'),
           apiFetch<ApiProfile>('/profile'),
@@ -121,17 +141,32 @@ export function useHomeData(): HomeDataState {
           if (profileRes.status === 'fulfilled' && profileRes.value) {
             setProfile(profileRes.value);
           }
+          lastResumeFetchRef.current = Date.now();
         }
       } finally {
-        if (!cancelled) {
+        if (!cancelled && !silent) {
           setResumeLoading(false);
         }
       }
     };
 
-    loadResumeAndProfile();
+    const onFocusOrVisible = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (Date.now() - lastResumeFetchRef.current >= FOCUS_REFETCH_COOLDOWN_MS) {
+        loadResumeAndProfile(true);
+      }
+    };
+
+    loadResumeAndProfile(false);
+    const interval = window.setInterval(() => loadResumeAndProfile(true), AUTO_REFRESH_MS);
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+
     return () => {
       cancelled = true;
+      window.clearInterval(interval);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
     };
   }, []);
 

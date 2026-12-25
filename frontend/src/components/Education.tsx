@@ -11,34 +11,36 @@ import { EDUCATION_DATA } from '@/data/education';
 import { useEducation } from '@/hooks/usePortfolioData';
 
 export default function Education() {
-  const { data: apiEducation } = useEducation();
+  const { data: apiEducation, loading, error, hasLoaded } = useEducation();
 
-  const items = apiEducation.length
-    ? apiEducation.map((e) => {
-        const start = e.startYear || e.startDate || '2023';
-        const end = e.endYear || e.endDate;
-        const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-        const degreeTitle =
-          e.field && !normalize(e.degree).includes(normalize(e.field))
-            ? `${e.degree} — ${e.field}`
-            : e.degree;
-        return {
-          id: e._id,
-          degree: degreeTitle,
-          institution: e.institution,
-          location: e.location || 'Bhojpur, Bihar, India',
-          period: e.current
-            ? `${start}–${end || 'Present'}`
-            : end
-              ? `${start}–${end}`
-              : start,
-          description: e.description || EDUCATION_DATA[0].description,
-          relevantCourses: e.relevantCourses?.length
-            ? e.relevantCourses
-            : EDUCATION_DATA[0].relevantCourses,
-        };
-      })
-    : EDUCATION_DATA;
+  const mappedEducation = apiEducation.map((e) => {
+    const start = e.startYear || e.startDate || '2023';
+    const end = e.endYear || e.endDate;
+    const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const degreeTitle =
+      e.field && !normalize(e.degree).includes(normalize(e.field))
+        ? `${e.degree} — ${e.field}`
+        : e.degree;
+    return {
+      id: e._id,
+      degree: degreeTitle,
+      institution: e.institution,
+      location: e.location || 'Bhojpur, Bihar, India',
+      period: e.current
+        ? `${start}–${end || 'Present'}`
+        : end
+          ? `${start}–${end}`
+          : start,
+      description: e.description?.trim() ?? '',
+      relevantCourses: Array.isArray(e.relevantCourses) ? e.relevantCourses : [],
+    };
+  });
+
+  const items = hasLoaded
+    ? mappedEducation
+    : !loading && error
+      ? EDUCATION_DATA
+      : [];
 
   return (
     <section id="education" className="section-pad bg-transparent relative">
@@ -50,6 +52,23 @@ export default function Education() {
           accentWord="Foundation"
           description="Computer Science & Engineering curriculum and foundational systems coursework."
         />
+
+        {loading && !hasLoaded && (
+          <div className="h-44 border border-cyan-500/20 bg-[#030712]/60 animate-pulse mb-6" />
+        )}
+
+        {hasLoaded && !loading && items.length === 0 && (
+          <Reveal>
+            <NexusHudPanel label="ARCHIVE_FEED // ACADEMIC_ARCHIVE">
+              <div className="p-8 sm:p-10 text-center space-y-2">
+                <p className="font-mono text-sm text-white">No education entries published yet</p>
+                <p className="text-xs text-slate-400">
+                  Academic records published in the Admin Dashboard appear here automatically.
+                </p>
+              </div>
+            </NexusHudPanel>
+          </Reveal>
+        )}
 
         <div className="space-y-6">
           {items.map((edu, idx) => (
@@ -85,9 +104,11 @@ export default function Education() {
                   {/* Animated data divider */}
                   <div className="h-px w-full bg-gradient-to-r from-cyan-400/50 via-cyan-500/15 to-transparent mb-5" />
 
-                  <p className="text-sm sm:text-base leading-relaxed text-slate-300 mb-6">
-                    {edu.description}
-                  </p>
+                  {edu.description && (
+                    <p className="text-sm sm:text-base leading-relaxed text-slate-300 mb-6">
+                      {edu.description}
+                    </p>
+                  )}
 
                   {edu.relevantCourses.length > 0 && (
                     <div>

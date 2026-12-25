@@ -106,7 +106,7 @@ const compactPayload = (form: ProjectForm, clearCover: boolean) => {
   };
 
   for (const key of ['githubUrl', 'liveUrl', 'docsUrl']) {
-    if (!payload[key]) delete payload[key];
+    payload[key] = typeof payload[key] === 'string' ? payload[key].trim() : '';
   }
   if (clearCover) {
     delete payload.coverImage;
@@ -438,10 +438,14 @@ export default function ProjectsPage() {
       setUploadStatus(null);
       setGalleryFiles([]);
       if (galleryInputRef.current) galleryInputRef.current.value = '';
-      if (Array.isArray(data?.project?.gallery)) {
+      const uploadedUrls: string[] = Array.isArray(data?.urls) ? data.urls : [];
+      if (uploadedUrls.length > 0) {
+        setForm((f) => ({
+          ...f,
+          gallery: Array.from(new Set([...f.gallery, ...uploadedUrls])),
+        }));
+      } else if (Array.isArray(data?.project?.gallery)) {
         setForm((f) => ({ ...f, gallery: data.project.gallery }));
-      } else if (Array.isArray(data?.urls)) {
-        setForm((f) => ({ ...f, gallery: [...f.gallery, ...data.urls] }));
       }
       if (data?.project) setEditTarget(data.project);
       qc.invalidateQueries({ queryKey: ['projects'] });

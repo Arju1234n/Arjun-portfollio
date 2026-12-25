@@ -11,27 +11,31 @@ import { useExperience } from '@/hooks/usePortfolioData';
 import { EXPERIENCES } from '@/data/experience';
 
 export default function Experience() {
-  const { data: apiExperiences, loading } = useExperience();
+  const { data: apiExperiences, loading, error, hasLoaded } = useExperience();
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [expanded, setExpanded] = useState(true);
 
-  const items = apiExperiences.length
-    ? apiExperiences.map((exp) => ({
-        id: exp._id,
-        title: exp.position,
-        company: exp.company,
-        location: exp.location,
-        period: exp.current
-          ? `${exp.startDate} – Present`
-          : exp.endDate
-            ? `${exp.startDate} – ${exp.endDate}`
-            : exp.startDate,
-        description: exp.description,
-        achievements: exp.achievements,
-        skills: exp.techStack,
-        link: exp.companyUrl,
-      }))
-    : EXPERIENCES;
+  const mappedExperiences = apiExperiences.map((exp) => ({
+    id: exp._id,
+    title: exp.position,
+    company: exp.company,
+    location: exp.location,
+    period: exp.current
+      ? `${exp.startDate} – Present`
+      : exp.endDate
+        ? `${exp.startDate} – ${exp.endDate}`
+        : exp.startDate,
+    description: exp.description,
+    achievements: exp.achievements,
+    skills: exp.techStack,
+    link: exp.companyUrl,
+  }));
+
+  const items = hasLoaded
+    ? mappedExperiences
+    : !loading && error
+      ? EXPERIENCES
+      : [];
 
   const active = items[selectedIdx] ?? items[0];
 
@@ -46,8 +50,21 @@ export default function Experience() {
           description="Structured full-stack engineering training, backend API architecture, and collaborative capstone delivery."
         />
 
-        {loading && !apiExperiences.length && (
+        {loading && !hasLoaded && (
           <div className="h-48 border border-cyan-500/20 bg-[#030712]/60 animate-pulse mb-6" />
+        )}
+
+        {hasLoaded && !loading && items.length === 0 && (
+          <Reveal>
+            <NexusHudPanel label="CAREER_FEED // EXPERIENCE">
+              <div className="p-8 sm:p-10 text-center space-y-2">
+                <p className="font-mono text-sm text-white">No experience entries published yet</p>
+                <p className="text-xs text-slate-400">
+                  Experience milestones added or updated in the Admin Dashboard appear here automatically.
+                </p>
+              </div>
+            </NexusHudPanel>
+          </Reveal>
         )}
 
         {active && (
