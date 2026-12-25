@@ -1,11 +1,11 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { User, Lock, Save, Globe } from 'lucide-react';
+import { User, Lock, Save, Globe, Upload, Trash2 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import api from '@/lib/api';
 import { Button, Input, Textarea, PageHeader } from '@/components/ui';
@@ -36,6 +36,22 @@ export default function ProfilePage() {
   const [github, setGithub] = useState('');
   const [linkedin, setLinkedin] = useState('');
   const [twitter, setTwitter] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState('');
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarProgress, setAvatarProgress] = useState<number | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const avatarUploadingRef = useRef(false);
+
+  const avatarPreviewUrl = useMemo(
+    () => (avatarFile ? URL.createObjectURL(avatarFile) : null),
+    [avatarFile]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
+    };
+  }, [avatarPreviewUrl]);
 
   const { data: publicProfile } = useQuery({
     queryKey: ['public-profile'],
@@ -56,6 +72,7 @@ export default function ProfilePage() {
       setGithub(publicProfile.socials?.github ?? '');
       setLinkedin(publicProfile.socials?.linkedin ?? '');
       setTwitter(publicProfile.socials?.twitter ?? '');
+      setAvatarUrl(publicProfile.avatar ?? '');
     }
   }, [publicProfile]);
 
@@ -96,6 +113,67 @@ export default function ProfilePage() {
     },
     onError: (e: any) => toast.error(e?.response?.data?.message ?? 'Failed to save portfolio profile'),
   });
+
+  const uploadAvatarMut = useMutation({
+    mutationFn: async () => {
+      if (!avatarFile) throw new Error('Select an image file first');
+      const body = new FormData();
+      body.append('image', avatarFile);
+      setAvatarProgress(0);
+      return api.post('/profile/avatar', body, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        onUploadProgress: (evt) => {
+          const pct = evt.total ? Math.round((evt.loaded / evt.total) * 100) : 50;
+          setAvatarProgress(pct);
+        },
+      });
+    },
+    onSuccess: (res) => {
+      const nextUrl = res.data?.data?.url ?? '';
+      if (nextUrl) setAvatarUrl(nextUrl);
+      setAvatarFile(null);
+      setAvatarProgress(null);
+      if (avatarInputRef.current) avatarInputRef.current.value = '';
+      qc.invalidateQueries({ queryKey: ['public-profile'] });
+      toast.success('Profile avatar updated');
+    },
+    onError: (e: any) => {
+      setAvatarProgress(null);
+      toast.error(e?.response?.data?.message ?? e?.message ?? 'Failed to upload avatar');
+    },
+    onSettled: () => {
+      avatarUploadingRef.current = false;
+    },
+  });
+
+  const clearAvatarMut = useMutation({
+    mutationFn: () => api.put('/profile', { avatar: '' }),
+    onSuccess: () => {
+      setAvatarUrl('');
+      setAvatarFile(null);
+      qc.invalidateQueries({ queryKey: ['public-profile'] });
+      toast.success('Profile avatar removed');
+    },
+    onError: (e: any) => toast.error(e?.response?.data?.message ?? 'Failed to remove avatar'),
+  });
+
+  const handleAvatarFileSelect = (file: File | null) => {
+    if (!file) {
+      setAvatarFile(null);
+      return;
+    }
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'].includes(file.type)) {
+      toast.error('Only JPG, PNG, WebP, GIF, or AVIF images are allowed.');
+      if (avatarInputRef.current) avatarInputRef.current.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Avatar image must be 5 MB or smaller.');
+      if (avatarInputRef.current) avatarInputRef.current.value = '';
+      return;
+    }
+    setAvatarFile(file);
+  };
 
   const saveProfile = async () => {
     setSavingProfile(true);
@@ -168,6 +246,57 @@ export default function ProfilePage() {
         <h2 className="text-sm font-semibold flex items-center gap-2" style={{ color: 'var(--text-1)' }}>
           <Globe size={15} /> Public Portfolio Profile
         </h2>
+        <div className="flex flex-wrap items-center gap-4 p-3.5 rounded-lg border" style={{ background: 'var(--bg-2)', borderColor: 'var(--border)' }}>
+          <div className="w-14 h-14 rounded-full overflow-hidden flex items-center justify-center flex-shrink-0 border" style={{ borderColor: 'var(--border)', background: 'var(--bg-3)' }}>
+            {(avatarPreviewUrl || avatarUrl) ? (
+              <img src={avatarPreviewUrl || avatarUrl} alt="Profile avatar" className="w-full h-full object-cover" />
+            ) : (
+              <span className="font-bold text-lg" style={{ color: 'var(--accent-2)' }}>{pubName?.[0]?.toUpperCase() ?? 'A'}</span>
+            )}
+          </div>
+          <div className="flex-1 min-w-48 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="px-3 py-1.5 rounded-lg text-xs border cursor-pointer inline-flex items-center gap-1.5" style={{ borderColor: 'var(--border)', color: 'var(--text-1)', background: 'var(--bg-3)' }}>
+                <Upload size={12} /> {avatarFile ? avatarFile.name : 'Choose Avatar (Cloudinary)'}
+                <input
+                  ref={avatarInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                  className="hidden"
+                  onChange={(e) => handleAvatarFileSelect(e.target.files?.[0] ?? null)}
+                />
+              </label>
+              {avatarFile && (
+                <Button
+                  size="sm"
+                  loading={uploadAvatarMut.isPending}
+                  onClick={() => {
+                    if (uploadAvatarMut.isPending || avatarUploadingRef.current) return;
+                    avatarUploadingRef.current = true;
+                    uploadAvatarMut.mutate();
+                  }}
+                >
+                  Upload Avatar
+                </Button>
+              )}
+              {avatarUrl && !avatarFile && (
+                <button
+                  type="button"
+                  onClick={() => clearAvatarMut.mutate()}
+                  disabled={clearAvatarMut.isPending}
+                  className="px-2.5 py-1.5 rounded-lg text-xs text-red-400 hover:bg-red-500/10 inline-flex items-center gap-1"
+                >
+                  <Trash2 size={12} /> Remove
+                </button>
+              )}
+            </div>
+            {avatarProgress !== null && (
+              <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--bg-3)' }}>
+                <div className="h-full transition-all duration-150" style={{ width: `${avatarProgress}%`, background: 'var(--accent)' }} />
+              </div>
+            )}
+          </div>
+        </div>
         <div className="grid sm:grid-cols-2 gap-3">
           <Input label="Name" id="pub-name" value={pubName} onChange={(e) => setPubName(e.target.value)} />
           <Input label="Location" id="pub-loc" value={location} onChange={(e) => setLocation(e.target.value)} />

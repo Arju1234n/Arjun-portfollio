@@ -5,6 +5,7 @@ export interface IProfile extends Document {
   headline: string;
   bio: string;
   avatar?: string;
+  avatarPublicId?: string;
   location?: string;
   available: boolean;
   resumeUrl?: string;
@@ -32,6 +33,7 @@ const profileSchema = new Schema<IProfile>(
         "I'm a Computer Science Engineering student passionate about Software Engineering, Generative AI and Cloud Technologies. I enjoy turning ideas into real-world products.",
     },
     avatar: { type: String, default: '' },
+    avatarPublicId: { type: String, default: '' },
     location: { type: String, default: 'Bihar, India' },
     available: { type: Boolean, default: false },
     resumeUrl: { type: String, default: '' },

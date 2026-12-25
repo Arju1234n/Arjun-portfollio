@@ -140,7 +140,9 @@ export function useHomeData(): HomeDataState {
     [resumes]
   );
 
-  const resumeUrl = activeResume?.fileUrl || profile?.resumeUrl || '';
+  const resumeUrl = activeResume?._id
+    ? `${API_BASE_URL}/resume/file?v=${activeResume.version}`
+    : profile?.resumeUrl || '';
   const resumeName = activeResume?.fileName || '';
   const resumeId = activeResume?._id ?? null;
   const hasResume = Boolean(resumeUrl);

@@ -5,6 +5,7 @@ export const profileSchema = z.object({
   headline: z.string().min(4).max(240).optional(),
   bio: z.string().min(10).max(2000).optional(),
   avatar: z.string().url().or(z.literal('')).optional(),
+  avatarPublicId: z.string().optional(),
   location: z.string().max(120).optional(),
   available: z.boolean().optional(),
   resumeUrl: z.string().url().or(z.literal('')).optional(),

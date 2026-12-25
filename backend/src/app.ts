@@ -14,6 +14,7 @@ import { UPLOADS_ROOT } from './config/cloudinary';
 import router from './routes';
 
 const app = express();
+app.set('trust proxy', 1);
 
 const allowedOrigins = Array.from(
   new Set(
@@ -39,7 +40,7 @@ app.use(
       }
     },
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
   })
 );

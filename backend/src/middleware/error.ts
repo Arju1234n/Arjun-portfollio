@@ -50,6 +50,17 @@ export function errorHandler(
     return;
   }
 
+  // Multer upload limits
+  if (err.name === 'MulterError') {
+    const code = (err as any).code;
+    const message =
+      code === 'LIMIT_FILE_SIZE'
+        ? 'Uploaded file exceeds the allowed size limit.'
+        : err.message;
+    res.status(400).json({ success: false, message });
+    return;
+  }
+
   logger.error(err.message, { stack: err.stack });
   res.status(500).json({ success: false, message: 'Internal server error' });
 }

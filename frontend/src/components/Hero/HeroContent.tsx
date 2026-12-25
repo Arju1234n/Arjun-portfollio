@@ -57,15 +57,18 @@ export default function HeroContent({
   const handleDownloadResume = async () => {
     if (!hasResume || !resumeUrl || downloading) return;
     setDownloading(true);
+    const targetDownloadUrl = resumeUrl.includes('/resume/file')
+      ? `${resumeUrl}&download=1`
+      : resumeUrl;
     try {
       onTrackResumeDownload();
-      const headRes = await fetch(resumeUrl, { method: 'HEAD' }).catch(() => null);
+      const headRes = await fetch(targetDownloadUrl, { method: 'HEAD' }).catch(() => null);
       if (headRes && !headRes.ok) {
         throw new Error('Resume file is unavailable.');
       }
 
       const link = document.createElement('a');
-      link.href = resumeUrl;
+      link.href = targetDownloadUrl;
       link.download = resumeName || 'Arjun-Gond-Resume.pdf';
       link.target = '_blank';
       link.rel = 'noopener noreferrer';

@@ -41,7 +41,7 @@ function setRefreshCookie(res: Response, token: string) {
   res.cookie('refreshToken', token, {
     httpOnly: true,
     secure: isProd,
-    sameSite: isProd ? 'strict' : 'lax',
+    sameSite: isProd ? 'none' : 'lax',
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     path: '/api/v1/auth/refresh',
   });
@@ -149,7 +149,13 @@ export async function logout(req: Request, res: Response, next: NextFunction) {
       );
       await logActivity(req.user.id, 'LOGOUT', req);
     }
-    res.clearCookie('refreshToken', { path: '/api/v1/auth/refresh' });
+    const isProd = env.NODE_ENV === 'production';
+    res.clearCookie('refreshToken', {
+      httpOnly: true,
+      secure: isProd,
+      sameSite: isProd ? 'none' : 'lax',
+      path: '/api/v1/auth/refresh',
+    });
     res.json({ success: true, message: 'Logged out' });
   } catch (err) { next(err); }
 }

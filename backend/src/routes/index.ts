@@ -53,6 +53,8 @@ router.get('/blog/:id',              blog.getPost);
 
 // ── Resume — active resume is public
 router.get('/resume',                media.listResumes);
+router.get('/resume/file',           media.serveResumeFile);
+router.get('/resume/:id/file',       media.serveResumeFile);
 router.post('/resume/:id/download',  media.trackDownload);
 
 // ── Admin-only endpoints
@@ -74,6 +76,7 @@ router.delete('/projects/:id',       authorize('admin','super_admin'), projects.
 
 // Profile & Content (write)
 router.put('/profile',               authorize('admin','super_admin'), profile.updateProfile);
+router.post('/profile/avatar',       authorize('admin','super_admin'), profile.uploadAvatarMiddleware, profile.uploadProfileAvatar);
 router.patch('/hero',                authorize('admin','super_admin'), content.updateHero);
 router.patch('/about',               authorize('admin','super_admin'), content.updateAbout);
 

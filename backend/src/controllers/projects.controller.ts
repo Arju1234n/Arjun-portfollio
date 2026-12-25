@@ -3,13 +3,23 @@ import multer from 'multer';
 import slugify from 'slugify';
 import { Project } from '../models/Project';
 import { AppError } from '../middleware/error';
-import { removeStoredFile, storeUploadedFile } from '../config/cloudinary';
+import {
+  ALLOWED_IMAGE_MIMES,
+  extractCloudinaryPublicId,
+  removeStoredFile,
+  resolveLocalUploadPath,
+  storeUploadedFile,
+} from '../config/cloudinary';
 
 const imageUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
-    if (!file.mimetype.startsWith('image/')) return cb(new AppError('Only image uploads are allowed', 400) as any);
+    if (!ALLOWED_IMAGE_MIMES.has(file.mimetype)) {
+      return cb(
+        new AppError('Only JPG, PNG, WebP, GIF, or AVIF image uploads are allowed (max 10 MB).', 400) as any,
+      );
+    }
     cb(null, true);
   },
 });
@@ -29,7 +39,9 @@ const PROJECT_FIELDS = [
   'status',
   'featured',
   'coverImage',
+  'coverImagePublicId',
   'gallery',
+  'galleryPublicIds',
   'demoVideo',
   'architectureDiagram',
   'githubUrl',
@@ -57,11 +69,51 @@ const isValidUrl = (value?: string) => {
   }
 };
 
-const normalizeProjectPayload = (body: any, existing?: { status?: string; shortDescription?: string; fullDescription?: string }) => {
+function resolveDeletableTarget(urlOrPublicId?: string): string | null {
+  if (!urlOrPublicId) return null;
+  if (urlOrPublicId.startsWith('local:') || resolveLocalUploadPath(urlOrPublicId)) {
+    return urlOrPublicId;
+  }
+  const cldId = extractCloudinaryPublicId(urlOrPublicId);
+  if (cldId) return cldId;
+  if (!urlOrPublicId.startsWith('http://') && !urlOrPublicId.startsWith('https://')) {
+    return urlOrPublicId;
+  }
+  return null;
+}
+
+async function removeUnusedProjectMedia(excludeProjectId: string, candidates: (string | undefined)[]) {
+  const unique = Array.from(new Set(candidates.filter((c): c is string => Boolean(c))));
+  if (!unique.length) return;
+
+  await Promise.allSettled(
+    unique.map(async (target) => {
+      const stillReferenced = await Project.exists({
+        _id: { $ne: excludeProjectId },
+        $or: [
+          { coverImage: target },
+          { coverImagePublicId: target },
+          { gallery: target },
+          { galleryPublicIds: target },
+        ],
+      });
+      if (!stillReferenced) {
+        await removeStoredFile(target, 'image');
+      }
+    }),
+  );
+}
+
+const normalizeProjectPayload = (
+  body: any,
+  existing?: { status?: string; shortDescription?: string; fullDescription?: string },
+) => {
   const payload = pick(body, PROJECT_FIELDS);
   for (const field of ['githubUrl', 'liveUrl', 'docsUrl', 'coverImage']) {
     if (payload[field] === '') delete payload[field];
-    if (payload[field] && !isValidUrl(payload[field])) throw new AppError(`${field} must be a valid URL`, 400);
+    if (payload[field] && !isValidUrl(payload[field])) {
+      throw new AppError(`${field} must be a valid URL`, 400);
+    }
   }
   if (typeof payload.title === 'string') payload.title = payload.title.trim();
   if (typeof payload.shortDescription === 'string') payload.shortDescription = payload.shortDescription.trim();
@@ -90,37 +142,38 @@ const normalizeProjectPayload = (body: any, existing?: { status?: string; shortD
   return payload;
 };
 
-const cloudinaryPublicIdFromUrl = (url?: string) => {
-  if (!url || !url.includes('res.cloudinary.com') || !url.includes('/upload/')) return null;
-  const [, path] = url.split('/upload/');
-  const withoutVersion = path.replace(/^v\d+\//, '');
-  return withoutVersion.replace(/\.[a-zA-Z0-9]+$/, '');
-};
-
 /** GET /projects */
 export async function listProjects(req: Request, res: Response, next: NextFunction) {
   try {
     const { status, featured, page = '1', limit = '20', search, category, tech } = req.query as Record<string, string>;
     const filter: any = {};
-    if (status)   filter.status   = status;
+    if (status) filter.status = status;
     if (featured) filter.featured = featured === 'true';
     if (category) filter.category = category;
-    if (tech)     filter.techStack = { $in: tech.split(',').map((t) => new RegExp(`^${t.trim()}$`, 'i')) };
-    if (search)   filter.$or = [
-      { title:            { $regex: search, $options: 'i' } },
-      { shortDescription: { $regex: search, $options: 'i' } },
-      { techStack:        { $regex: search, $options: 'i' } },
-    ];
+    if (tech) filter.techStack = { $in: tech.split(',').map((t) => new RegExp(`^${t.trim()}$`, 'i')) };
+    if (search) {
+      filter.$or = [
+        { title: { $regex: search, $options: 'i' } },
+        { shortDescription: { $regex: search, $options: 'i' } },
+        { techStack: { $regex: search, $options: 'i' } },
+      ];
+    }
 
     const safePage = Math.max(parseInt(page, 10) || 1, 1);
     const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 100);
-    const skip  = (safePage - 1) * safeLimit;
+    const skip = (safePage - 1) * safeLimit;
     const [items, total] = await Promise.all([
       Project.find(filter).sort({ displayOrder: 1, createdAt: -1 }).skip(skip).limit(safeLimit),
       Project.countDocuments(filter),
     ]);
-    res.json({ success: true, data: items, meta: { page: safePage, limit: safeLimit, total, totalPages: Math.ceil(total / safeLimit) } });
-  } catch (err) { next(err); }
+    res.json({
+      success: true,
+      data: items,
+      meta: { page: safePage, limit: safeLimit, total, totalPages: Math.ceil(total / safeLimit) },
+    });
+  } catch (err) {
+    next(err);
+  }
 }
 
 /** GET /projects/featured */
@@ -131,7 +184,9 @@ export async function listFeaturedProjects(req: Request, res: Response, next: Ne
       .sort({ displayOrder: 1, createdAt: -1 })
       .limit(limit);
     res.json({ success: true, data: items });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 }
 
 /** GET /projects/slug/:slug */
@@ -140,7 +195,9 @@ export async function getPublishedProjectBySlug(req: Request, res: Response, nex
     const project = await Project.findOne({ slug: req.params.slug, status: 'published' });
     if (!project) throw new AppError('Project not found', 404);
     res.json({ success: true, data: project });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 }
 
 /** POST /projects */
@@ -152,10 +209,15 @@ export async function createProject(req: Request, res: Response, next: NextFunct
     const slug = payload.slug || slugify(title, { lower: true, strict: true });
     const existing = await Project.exists({ slug });
     if (existing) throw new AppError('Project slug already exists', 409);
+    if (payload.coverImage && !payload.coverImagePublicId) {
+      payload.coverImagePublicId = resolveDeletableTarget(payload.coverImage) ?? undefined;
+    }
     const count = await Project.countDocuments();
     const project = await Project.create({ ...payload, title, slug, displayOrder: payload.displayOrder ?? count });
     res.status(201).json({ success: true, data: project });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 }
 
 /** GET /projects/:id */
@@ -164,7 +226,9 @@ export async function getProject(req: Request, res: Response, next: NextFunction
     const project = await Project.findById(req.params.id);
     if (!project) throw new AppError('Project not found', 404);
     res.json({ success: true, data: project });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 }
 
 /** PATCH /projects/:id */
@@ -172,39 +236,77 @@ export async function updateProject(req: Request, res: Response, next: NextFunct
   try {
     const previous = await Project.findById(req.params.id);
     if (!previous) throw new AppError('Project not found', 404);
+
+    const clearCover = req.body?.clearCoverImage === true || req.body?.coverImage === null;
     const updates = normalizeProjectPayload(req.body, {
       status: previous.status,
       shortDescription: previous.shortDescription,
       fullDescription: previous.fullDescription,
     });
+
     if (updates.slug) {
       const existing = await Project.exists({ slug: updates.slug, _id: { $ne: req.params.id } });
       if (existing) throw new AppError('Project slug already exists', 409);
     }
 
-    const project = await Project.findByIdAndUpdate(req.params.id, updates, { new: true, runValidators: true });
+    const updateDoc: Record<string, any> = { ...updates };
+    let mongoUpdate: any = updateDoc;
+
+    // Preserve coverImagePublicId when coverImage URL has not changed
+    if (clearCover) {
+      delete updateDoc.coverImage;
+      delete updateDoc.coverImagePublicId;
+      mongoUpdate = {
+        $set: updateDoc,
+        $unset: { coverImage: 1, coverImagePublicId: 1 },
+      };
+    } else if (typeof updates.coverImage === 'string') {
+      if (updates.coverImage === previous.coverImage) {
+        delete updateDoc.coverImagePublicId;
+      } else {
+        updateDoc.coverImagePublicId = resolveDeletableTarget(updates.coverImage) ?? '';
+      }
+    }
+
+    // Keep galleryPublicIds aligned with retained gallery URLs
+    if (Array.isArray(updates.gallery)) {
+      const prevIds = previous.galleryPublicIds ?? [];
+      updateDoc.galleryPublicIds = updates.gallery.map((url: string) => {
+        const idx = previous.gallery.indexOf(url);
+        if (idx >= 0 && prevIds[idx]) return prevIds[idx];
+        return resolveDeletableTarget(url) ?? '';
+      });
+    }
+
+    const project = await Project.findByIdAndUpdate(req.params.id, mongoUpdate, {
+      new: true,
+      runValidators: true,
+    });
     if (!project) throw new AppError('Project not found', 404);
 
-    const deletedUrlsOrIds: string[] = [];
-    if (typeof updates.coverImage === 'string' && previous.coverImage && previous.coverImage !== updates.coverImage) {
-      const target = cloudinaryPublicIdFromUrl(previous.coverImage) ?? (previous.coverImage.includes('/uploads/') ? previous.coverImage : null);
-      if (target) deletedUrlsOrIds.push(target);
+    // Delete replaced or removed assets ONLY after MongoDB save succeeds
+    const cleanupCandidates: (string | undefined)[] = [];
+    if (clearCover || (typeof updates.coverImage === 'string' && previous.coverImage && previous.coverImage !== updates.coverImage)) {
+      cleanupCandidates.push(
+        previous.coverImagePublicId || resolveDeletableTarget(previous.coverImage) || undefined,
+      );
     }
     if (Array.isArray(updates.gallery)) {
       const nextGallery = new Set(updates.gallery);
-      for (const image of previous.gallery) {
-        if (!nextGallery.has(image)) {
-          const target = cloudinaryPublicIdFromUrl(image) ?? (image.includes('/uploads/') ? image : null);
-          if (target) deletedUrlsOrIds.push(target);
+      previous.gallery.forEach((url, idx) => {
+        if (!nextGallery.has(url)) {
+          cleanupCandidates.push(previous.galleryPublicIds?.[idx] || resolveDeletableTarget(url) || undefined);
         }
-      }
+      });
     }
-    if (deletedUrlsOrIds.length) {
-      await Promise.allSettled(deletedUrlsOrIds.map((item) => removeStoredFile(item)));
+    if (cleanupCandidates.length) {
+      await removeUnusedProjectMedia(String(req.params.id), cleanupCandidates);
     }
 
     res.json({ success: true, data: project });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 }
 
 export const replaceProject = updateProject;
@@ -214,12 +316,15 @@ export async function deleteProject(req: Request, res: Response, next: NextFunct
   try {
     const project = await Project.findByIdAndDelete(req.params.id);
     if (!project) throw new AppError('Project not found', 404);
-    const targets = [project.coverImage, ...project.gallery]
-      .map((u) => cloudinaryPublicIdFromUrl(u) ?? (u && u.includes('/uploads/') ? u : null))
-      .filter(Boolean) as string[];
-    await Promise.allSettled(targets.map((item) => removeStoredFile(item)));
+    const targets: (string | undefined)[] = [
+      project.coverImagePublicId || resolveDeletableTarget(project.coverImage) || undefined,
+      ...project.gallery.map((u, idx) => project.galleryPublicIds?.[idx] || resolveDeletableTarget(u) || undefined),
+    ];
+    await removeUnusedProjectMedia(String(req.params.id), targets);
     res.json({ success: true, message: 'Project deleted' });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 }
 
 /** POST /projects/reorder */
@@ -228,15 +333,23 @@ export async function reorderProjects(req: Request, res: Response, next: NextFun
     const { order }: { order: { id: string; displayOrder: number }[] } = req.body;
     await Promise.all(order.map(({ id, displayOrder }) => Project.findByIdAndUpdate(id, { displayOrder })));
     res.json({ success: true, message: 'Reordered' });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 }
 
 export async function publishProject(req: Request, res: Response, next: NextFunction) {
   try {
-    const project = await Project.findByIdAndUpdate(req.params.id, { status: 'published', publishedAt: new Date() }, { new: true });
+    const project = await Project.findByIdAndUpdate(
+      req.params.id,
+      { status: 'published', publishedAt: new Date() },
+      { new: true },
+    );
     if (!project) throw new AppError('Project not found', 404);
     res.json({ success: true, data: project });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 }
 
 export async function draftProject(req: Request, res: Response, next: NextFunction) {
@@ -244,7 +357,9 @@ export async function draftProject(req: Request, res: Response, next: NextFuncti
     const project = await Project.findByIdAndUpdate(req.params.id, { status: 'draft' }, { new: true });
     if (!project) throw new AppError('Project not found', 404);
     res.json({ success: true, data: project });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 }
 
 export async function toggleFeaturedProject(req: Request, res: Response, next: NextFunction) {
@@ -254,7 +369,9 @@ export async function toggleFeaturedProject(req: Request, res: Response, next: N
     project.featured = typeof req.body.featured === 'boolean' ? req.body.featured : !project.featured;
     await project.save();
     res.json({ success: true, data: project });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 }
 
 /** POST /projects/:id/view */
@@ -262,33 +379,110 @@ export async function incrementView(req: Request, res: Response, next: NextFunct
   try {
     await Project.findByIdAndUpdate(req.params.id, { $inc: { viewCount: 1 } });
     res.json({ success: true });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 }
 
+/** POST /projects/:id/cover-image */
 export async function uploadCoverImage(req: Request, res: Response, next: NextFunction) {
   try {
     if (!req.file) throw new AppError('No image uploaded', 400);
     const previous = await Project.findById(req.params.id);
     if (!previous) throw new AppError('Project not found', 404);
-    const result = await storeUploadedFile(req, req.file, 'portfolio/projects/covers', { resource_type: 'image' });
-    const project = await Project.findByIdAndUpdate(req.params.id, { coverImage: result.url }, { new: true });
-    if (!project) throw new AppError('Project not found', 404);
-    const oldTarget = cloudinaryPublicIdFromUrl(previous.coverImage) ?? (previous.coverImage?.includes('/uploads/') ? previous.coverImage : null);
-    if (oldTarget) await removeStoredFile(oldTarget);
-    res.status(201).json({ success: true, data: { url: result.url, project } });
-  } catch (err) { next(err); }
+
+    // 1. Upload new cover image to `portfolio/projects`
+    const result = await storeUploadedFile(req, req.file, 'portfolio/projects', {
+      resource_type: 'image',
+      public_id: `${previous.slug}-cover-${Date.now()}`,
+    });
+
+    // 2. Persist new URL + publicId in MongoDB; rollback newly uploaded asset on DB error
+    let project;
+    try {
+      project = await Project.findByIdAndUpdate(
+        req.params.id,
+        { coverImage: result.url, coverImagePublicId: result.publicId },
+        { new: true },
+      );
+      if (!project) throw new AppError('Project not found', 404);
+    } catch (dbErr) {
+      await removeStoredFile(result.publicId, 'image');
+      throw dbErr;
+    }
+
+    // 3. Delete previous cover image ONLY after DB update succeeded and no other project uses it
+    const oldTarget =
+      previous.coverImagePublicId || resolveDeletableTarget(previous.coverImage) || undefined;
+    if (oldTarget && oldTarget !== result.publicId) {
+      await removeUnusedProjectMedia(String(req.params.id), [oldTarget]);
+    }
+
+    res.status(201).json({
+      success: true,
+      data: { url: result.url, publicId: result.publicId, project },
+    });
+  } catch (err) {
+    next(err);
+  }
 }
 
+/** POST /projects/:id/gallery-images */
 export async function uploadGalleryImages(req: Request, res: Response, next: NextFunction) {
   try {
     const files = req.files as Express.Multer.File[];
     if (!files?.length) throw new AppError('No images uploaded', 400);
-    const uploaded = await Promise.all(
-      files.map((file) => storeUploadedFile(req, file, 'portfolio/projects/gallery', { resource_type: 'image' }))
+
+    const existingProject = await Project.findById(req.params.id);
+    if (!existingProject) throw new AppError('Project not found', 404);
+
+    const ts = Date.now();
+    const settled = await Promise.allSettled(
+      files.map((file, idx) =>
+        storeUploadedFile(req, file, 'portfolio/projects', {
+          resource_type: 'image',
+          public_id: `${existingProject.slug}-gallery-${ts}-${idx}`,
+        }),
+      ),
     );
+
+    const uploaded = settled
+      .filter((r): r is PromiseFulfilledResult<Awaited<ReturnType<typeof storeUploadedFile>>> => r.status === 'fulfilled')
+      .map((r) => r.value);
+    const failed = settled.find((r) => r.status === 'rejected') as PromiseRejectedResult | undefined;
+
+    if (failed) {
+      // Prevent orphaned partial uploads if any file in the batch failed
+      await Promise.allSettled(uploaded.map((item) => removeStoredFile(item.publicId, 'image')));
+      throw new AppError(
+        failed.reason instanceof Error ? failed.reason.message : 'Gallery image upload failed',
+        502,
+      );
+    }
+
     const urls = uploaded.map((item) => item.url);
-    const project = await Project.findByIdAndUpdate(req.params.id, { $push: { gallery: { $each: urls } } }, { new: true });
-    if (!project) throw new AppError('Project not found', 404);
-    res.status(201).json({ success: true, data: { urls, project } });
-  } catch (err) { next(err); }
+    const publicIds = uploaded.map((item) => item.publicId);
+
+    let project;
+    try {
+      project = await Project.findByIdAndUpdate(
+        req.params.id,
+        {
+          $push: {
+            gallery: { $each: urls },
+            galleryPublicIds: { $each: publicIds },
+          },
+        },
+        { new: true },
+      );
+      if (!project) throw new AppError('Project not found', 404);
+    } catch (dbErr) {
+      await Promise.allSettled(publicIds.map((pid) => removeStoredFile(pid, 'image')));
+      throw dbErr;
+    }
+
+    res.status(201).json({ success: true, data: { urls, publicIds, project } });
+  } catch (err) {
+    next(err);
+  }
 }

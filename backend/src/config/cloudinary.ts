@@ -8,6 +8,16 @@ import type { CloudinaryUploadResult } from '../types';
 
 export const UPLOADS_ROOT = path.resolve(process.cwd(), 'uploads');
 
+export const ALLOWED_IMAGE_MIMES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+]);
+
+export const ALLOWED_PDF_MIMES = new Set(['application/pdf']);
+
 /** Configure Cloudinary SDK only when real credentials are supplied */
 if (isCloudinaryConfigured()) {
   cloudinaryV2.config({
@@ -33,6 +43,33 @@ export function isCloudinaryConfigured(): boolean {
 }
 
 /**
+ * Extracts a Cloudinary `public_id` from a standard delivery URL.
+ * Preserves file extensions for `raw` assets (which include extensions in `public_id`).
+ */
+export function extractCloudinaryPublicId(url?: string): string | null {
+  if (!url || !url.includes('res.cloudinary.com') || !url.includes('/upload/')) return null;
+  const isRaw = url.includes('/raw/upload/');
+  const [, rawTail] = url.split('/upload/');
+  if (!rawTail) return null;
+  const withoutQuery = rawTail.split('?')[0] ?? rawTail;
+  const withoutVersion = withoutQuery.replace(/^v\d+\//, '');
+  return isRaw ? withoutVersion : withoutVersion.replace(/\.[a-zA-Z0-9]+$/, '');
+}
+
+/**
+ * Infers the Cloudinary resource type from a delivery URL or explicit fallback.
+ */
+export function inferResourceTypeFromUrl(
+  urlOrId: string,
+  fallback: 'image' | 'video' | 'raw' = 'image',
+): 'image' | 'video' | 'raw' {
+  if (urlOrId.includes('/raw/upload/') || urlOrId.toLowerCase().endsWith('.pdf')) return 'raw';
+  if (urlOrId.includes('/video/upload/')) return 'video';
+  if (urlOrId.includes('/image/upload/')) return 'image';
+  return fallback;
+}
+
+/**
  * Uploads a Buffer to Cloudinary using a readable stream (avoids temp files).
  */
 export function uploadToCloudinary(
@@ -40,14 +77,19 @@ export function uploadToCloudinary(
   folder: string,
   options: Record<string, unknown> = {},
 ): Promise<CloudinaryUploadResult> {
+  const hasExplicitPublicId =
+    typeof options.public_id === 'string' && options.public_id.length > 0;
+  const isOverwrite = Boolean(options.overwrite);
+
   return new Promise((resolve, reject) => {
     const uploadStream = cloudinaryV2.uploader.upload_stream(
       {
         folder,
         resource_type: 'auto',
-        use_filename: true,
-        unique_filename: true,
-        overwrite: false,
+        use_filename: !hasExplicitPublicId,
+        unique_filename: !hasExplicitPublicId,
+        overwrite: isOverwrite,
+        ...(isOverwrite ? { invalidate: true } : {}),
         ...options,
       },
       (error, result) => {
@@ -77,6 +119,20 @@ export async function deleteFromCloudinary(
   await cloudinaryV2.uploader.destroy(publicId, { resource_type: resourceType });
 }
 
+/**
+ * Generates a short-lived signed Cloudinary download URL (backend use only).
+ */
+export function getCloudinaryPrivateDownloadUrl(
+  publicId: string,
+  resourceType: 'image' | 'raw' = 'raw',
+): string | null {
+  if (!isCloudinaryConfigured() || !publicId || publicId.startsWith('local:')) return null;
+  return cloudinaryV2.utils.private_download_url(publicId, '', {
+    resource_type: resourceType,
+    type: 'upload',
+  });
+}
+
 function sanitizeSegment(segment: string): string {
   return segment.replace(/[^a-zA-Z0-9._-]/g, '_');
 }
@@ -91,12 +147,33 @@ function resolveRequestOrigin(req: Request): string {
   return `${proto}://${host}`;
 }
 
+export function resolveLocalUploadPath(publicIdOrUrl?: string): string | null {
+  if (!publicIdOrUrl) return null;
+  let relLocal: string | null = null;
+  if (publicIdOrUrl.startsWith('local:')) {
+    relLocal = publicIdOrUrl.slice('local:'.length);
+  } else if (publicIdOrUrl.includes('/uploads/')) {
+    relLocal = publicIdOrUrl.split('/uploads/')[1]?.split('?')[0] ?? null;
+  }
+  if (!relLocal) return null;
+  const target = path.resolve(UPLOADS_ROOT, relLocal);
+  if (!target.startsWith(UPLOADS_ROOT + path.sep)) return null;
+  return target;
+}
+
 export interface StoredFileResult {
   url: string;
   publicId: string;
   bytes: number;
   width?: number;
   height?: number;
+}
+
+export interface StoreUploadOptions {
+  resource_type?: 'image' | 'video' | 'raw' | 'auto';
+  public_id?: string;
+  overwrite?: boolean;
+  invalidate?: boolean;
 }
 
 /**
@@ -107,10 +184,13 @@ export async function storeUploadedFile(
   req: Request,
   file: Express.Multer.File,
   folder: string,
-  options: { resource_type?: 'image' | 'video' | 'raw' | 'auto'; public_id?: string } = {},
+  options: StoreUploadOptions = {},
 ): Promise<StoredFileResult> {
   if (isCloudinaryConfigured()) {
-    const res = await uploadToCloudinary(file.buffer, folder, options);
+    const res = await uploadToCloudinary(file.buffer, folder, {
+      ...options,
+      ...(options.overwrite ? { invalidate: options.invalidate ?? true } : {}),
+    });
     return {
       url: res.secure_url,
       publicId: res.public_id,
@@ -160,22 +240,18 @@ export async function removeStoredFile(
 ): Promise<void> {
   if (!publicIdOrUrl) return;
 
-  let relLocal: string | null = null;
-  if (publicIdOrUrl.startsWith('local:')) {
-    relLocal = publicIdOrUrl.slice('local:'.length);
-  } else if (publicIdOrUrl.includes('/uploads/')) {
-    relLocal = publicIdOrUrl.split('/uploads/')[1] ?? null;
-  }
-
-  if (relLocal) {
-    const target = path.resolve(UPLOADS_ROOT, relLocal);
-    if (target.startsWith(UPLOADS_ROOT + path.sep)) {
-      await fs.promises.unlink(target).catch(() => {});
-    }
+  const localTarget = resolveLocalUploadPath(publicIdOrUrl);
+  if (localTarget) {
+    await fs.promises.unlink(localTarget).catch(() => {});
     return;
   }
 
   if (isCloudinaryConfigured()) {
-    await deleteFromCloudinary(publicIdOrUrl, resourceType).catch(() => {});
+    const publicId = extractCloudinaryPublicId(publicIdOrUrl) ?? publicIdOrUrl;
+    if (!publicId || publicId.startsWith('http://') || publicId.startsWith('https://')) {
+      return;
+    }
+    const effectiveType = inferResourceTypeFromUrl(publicIdOrUrl, resourceType);
+    await deleteFromCloudinary(publicId, effectiveType).catch(() => {});
   }
 }

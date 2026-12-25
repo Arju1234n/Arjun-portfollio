@@ -14,10 +14,10 @@ import {
   Eye,
   X,
   Layers,
-  Cpu,
 } from 'lucide-react';
 import NexusSectionHeader from './ui/NexusSectionHeader';
 import NexusHudPanel from './ui/NexusHudPanel';
+import ProjectCoverImage from './ui/ProjectCoverImage';
 import ProjectsHoloStage from './3d/ProjectsHoloStage';
 import { useProjects, type ApiProject } from '@/hooks/usePortfolioData';
 
@@ -269,22 +269,13 @@ function ProjectHoloCard({
         <div className="flex flex-col h-full">
           {/* Holographic Visual / Screenshot Viewport */}
           <div className="relative aspect-[16/9] bg-[#050b18] border-b border-cyan-500/20 overflow-hidden group">
-            {project.coverImage ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={project.coverImage}
-                alt={project.title}
-                loading="lazy"
-                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-              />
-            ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-[radial-gradient(circle_at_50%_50%,rgba(56,189,248,0.14),transparent_70%)] px-4 text-center">
-                <Cpu size={24} className="text-cyan-400/70" />
-                <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-cyan-300/70 line-clamp-1">
-                  {shortCat}
-                </span>
-              </div>
-            )}
+            <ProjectCoverImage
+              coverImage={project.coverImage}
+              gallery={project.gallery}
+              title={project.title}
+              fallbackLabel={shortCat}
+              iconSize={24}
+            />
 
             <div className="absolute inset-0 bg-gradient-to-t from-[#030712]/90 via-transparent to-transparent" />
 

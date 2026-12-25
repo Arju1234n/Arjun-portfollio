@@ -1,7 +1,7 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Pencil, Trash2, GripVertical, ExternalLink, Search, Copy, Eye, Star, Upload, X } from 'lucide-react';
+import { Plus, Pencil, Trash2, GripVertical, ExternalLink, Search, Copy, Eye, Star, Upload, X, Image as ImageIcon } from 'lucide-react';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable, arrayMove } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -11,6 +11,15 @@ import { Button, Input, Textarea, Modal, ConfirmDialog, EmptyState, PageHeader, 
 import { cn } from '@/lib/utils';
 
 type Status = 'draft' | 'published' | 'archived';
+
+const ALLOWED_IMAGE_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+]);
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 type ProjectForm = {
   title: string;
@@ -77,7 +86,17 @@ const slugify = (value: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 
-const compactPayload = (form: ProjectForm) => {
+const validateImageFile = (file: File): string | null => {
+  if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+    return `"${file.name}" is not a supported image (use JPG, PNG, WebP, GIF, or AVIF).`;
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    return `"${file.name}" exceeds the 10 MB limit.`;
+  }
+  return null;
+};
+
+const compactPayload = (form: ProjectForm, clearCover: boolean) => {
   const payload: any = {
     ...form,
     metrics: {
@@ -86,8 +105,14 @@ const compactPayload = (form: ProjectForm) => {
     },
   };
 
-  for (const key of ['githubUrl', 'liveUrl', 'docsUrl', 'coverImage']) {
+  for (const key of ['githubUrl', 'liveUrl', 'docsUrl']) {
     if (!payload[key]) delete payload[key];
+  }
+  if (clearCover) {
+    delete payload.coverImage;
+    payload.clearCoverImage = true;
+  } else if (!payload.coverImage) {
+    delete payload.coverImage;
   }
   if (!payload.slug) delete payload.slug;
   payload.gallery = form.gallery.filter(Boolean);
@@ -195,7 +220,36 @@ export default function ProjectsPage() {
   const [slugTouched, setSlugTouched] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{ title?: string; shortDescription?: string }>({});
   const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [clearCover, setClearCover] = useState(false);
   const [galleryFiles, setGalleryFiles] = useState<File[]>([]);
+  const [uploadStatus, setUploadStatus] = useState<{ label: string; progress: number } | null>(null);
+  const [brokenUrls, setBrokenUrls] = useState<Record<string, boolean>>({});
+
+  const submittingRef = useRef(false);
+  const coverInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
+
+  const coverPreviewUrl = useMemo(
+    () => (coverFile ? URL.createObjectURL(coverFile) : null),
+    [coverFile]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (coverPreviewUrl) URL.revokeObjectURL(coverPreviewUrl);
+    };
+  }, [coverPreviewUrl]);
+
+  const galleryPreviewUrls = useMemo(
+    () => galleryFiles.map((file) => ({ file, url: URL.createObjectURL(file) })),
+    [galleryFiles]
+  );
+
+  useEffect(() => {
+    return () => {
+      galleryPreviewUrls.forEach((item) => URL.revokeObjectURL(item.url));
+    };
+  }, [galleryPreviewUrls]);
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -216,32 +270,61 @@ export default function ProjectsPage() {
     featured: projects.filter(p => p.featured).length,
   }), [projects]);
 
-  const uploadImages = async (projectId: string) => {
+  // Only uploads files when new local image selections were queued
+  const uploadSelectedImages = async (projectId: string) => {
     if (coverFile) {
       const body = new FormData();
       body.append('image', coverFile);
-      await api.post(`/projects/${projectId}/cover-image`, body, { headers: { 'Content-Type': 'multipart/form-data' } });
+      setUploadStatus({ label: `Uploading cover image (${coverFile.name})...`, progress: 0 });
+      await api.post(`/projects/${projectId}/cover-image`, body, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        onUploadProgress: (evt) => {
+          const pct = evt.total ? Math.round((evt.loaded / evt.total) * 100) : 50;
+          setUploadStatus({ label: `Uploading cover image (${coverFile.name})...`, progress: pct });
+        },
+      });
     }
     if (galleryFiles.length) {
       const body = new FormData();
       galleryFiles.forEach(file => body.append('images', file));
-      await api.post(`/projects/${projectId}/gallery-images`, body, { headers: { 'Content-Type': 'multipart/form-data' } });
+      setUploadStatus({ label: `Uploading ${galleryFiles.length} gallery image(s)...`, progress: 0 });
+      await api.post(`/projects/${projectId}/gallery-images`, body, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        onUploadProgress: (evt) => {
+          const pct = evt.total ? Math.round((evt.loaded / evt.total) * 100) : 50;
+          setUploadStatus({ label: `Uploading ${galleryFiles.length} gallery image(s)...`, progress: pct });
+        },
+      });
     }
+    setUploadStatus(null);
+  };
+
+  const resetMediaSelections = () => {
+    setCoverFile(null);
+    setClearCover(false);
+    setGalleryFiles([]);
+    setUploadStatus(null);
+    setBrokenUrls({});
+    if (coverInputRef.current) coverInputRef.current.value = '';
+    if (galleryInputRef.current) galleryInputRef.current.value = '';
   };
 
   const createMut = useMutation({
     mutationFn: async (d: ProjectForm) => {
-      const created = await api.post('/projects', compactPayload(d)).then(r => r.data.data);
-      try {
-        await uploadImages(created._id);
-      } catch (uploadErr: any) {
-        qc.invalidateQueries({ queryKey: ['projects'] });
-        setModal('edit');
-        setEditTarget(created);
-        setForm(toForm(created));
-        throw new Error(
-          `Project saved, but image upload failed: ${uploadErr?.response?.data?.message ?? 'Cloudinary unavailable'}`
-        );
+      const created = await api.post('/projects', compactPayload(d, clearCover)).then(r => r.data.data);
+      if (coverFile || galleryFiles.length > 0) {
+        try {
+          await uploadSelectedImages(created._id);
+        } catch (uploadErr: any) {
+          setUploadStatus(null);
+          qc.invalidateQueries({ queryKey: ['projects'] });
+          setModal('edit');
+          setEditTarget(created);
+          setForm(toForm(created));
+          throw new Error(
+            `Project saved, but image upload failed: ${uploadErr?.response?.data?.message ?? uploadErr?.message ?? 'Upload failed'}`
+          );
+        }
       }
       return created;
     },
@@ -249,26 +332,48 @@ export default function ProjectsPage() {
       toast.success('Project created');
       qc.invalidateQueries({ queryKey: ['projects'] });
       setModal(null);
-      setCoverFile(null);
-      setGalleryFiles([]);
+      resetMediaSelections();
     },
-    onError: (e: any) => toast.error(e?.response?.data?.message ?? e?.message ?? 'Failed to create project'),
+    onError: (e: any) => {
+      setUploadStatus(null);
+      toast.error(e?.response?.data?.message ?? e?.message ?? 'Failed to create project');
+    },
+    onSettled: () => {
+      submittingRef.current = false;
+    },
   });
 
   const updateMut = useMutation({
     mutationFn: async ({ id, d }: any) => {
-      const updated = await api.patch(`/projects/${id}`, compactPayload(d)).then(r => r.data.data);
-      await uploadImages(id);
+      const updated = await api.patch(`/projects/${id}`, compactPayload(d, clearCover)).then(r => r.data.data);
+      if (coverFile || galleryFiles.length > 0) {
+        try {
+          await uploadSelectedImages(id);
+        } catch (uploadErr: any) {
+          setUploadStatus(null);
+          qc.invalidateQueries({ queryKey: ['projects'] });
+          setEditTarget(updated);
+          setForm(toForm(updated));
+          throw new Error(
+            `Project details saved, but image upload failed: ${uploadErr?.response?.data?.message ?? uploadErr?.message ?? 'Upload failed'}`
+          );
+        }
+      }
       return updated;
     },
     onSuccess: () => {
       toast.success('Project updated');
       qc.invalidateQueries({ queryKey: ['projects'] });
       setModal(null);
-      setCoverFile(null);
-      setGalleryFiles([]);
+      resetMediaSelections();
     },
-    onError: (e: any) => toast.error(e?.response?.data?.message ?? 'Failed to update project'),
+    onError: (e: any) => {
+      setUploadStatus(null);
+      toast.error(e?.response?.data?.message ?? e?.message ?? 'Failed to update project');
+    },
+    onSettled: () => {
+      submittingRef.current = false;
+    },
   });
 
   const deleteMut = useMutation({
@@ -284,7 +389,7 @@ export default function ProjectsPage() {
       next.slug = '';
       next.status = 'draft';
       next.featured = false;
-      return api.post('/projects', compactPayload(next));
+      return api.post('/projects', compactPayload(next, false));
     },
     onSuccess: () => { toast.success('Project duplicated'); qc.invalidateQueries({ queryKey: ['projects'] }); },
     onError: (e: any) => toast.error(e?.response?.data?.message ?? 'Failed to duplicate project'),
@@ -307,8 +412,7 @@ export default function ProjectsPage() {
     setSlugTouched(false);
     setFieldErrors({});
     setEditTarget(null);
-    setCoverFile(null);
-    setGalleryFiles([]);
+    resetMediaSelections();
     setModal('create');
   };
 
@@ -317,12 +421,42 @@ export default function ProjectsPage() {
     setSlugTouched(Boolean(p.slug));
     setFieldErrors({});
     setEditTarget(p);
-    setCoverFile(null);
-    setGalleryFiles([]);
+    resetMediaSelections();
     setModal('edit');
   };
 
+  const handleCoverFileSelect = (file: File | null) => {
+    if (!file) {
+      setCoverFile(null);
+      return;
+    }
+    const err = validateImageFile(file);
+    if (err) {
+      toast.error(err);
+      if (coverInputRef.current) coverInputRef.current.value = '';
+      return;
+    }
+    setClearCover(false);
+    setCoverFile(file);
+  };
+
+  const handleGalleryFileSelect = (files: File[]) => {
+    if (!files.length) return;
+    const valid: File[] = [];
+    for (const f of files) {
+      const err = validateImageFile(f);
+      if (err) toast.error(err);
+      else valid.push(f);
+    }
+    if (valid.length) {
+      setGalleryFiles((prev) => [...prev, ...valid].slice(0, 12));
+    }
+    if (galleryInputRef.current) galleryInputRef.current.value = '';
+  };
+
   const save = (status?: Status) => {
+    if (submittingRef.current || createMut.isPending || updateMut.isPending) return;
+
     const nextStatus = status ?? form.status;
     const errors: { title?: string; shortDescription?: string } = {};
     if (!form.title.trim()) errors.title = 'Project title is required.';
@@ -338,6 +472,8 @@ export default function ProjectsPage() {
       toast.error(errors.title ?? errors.shortDescription ?? 'Please fill required fields.');
       return;
     }
+
+    submittingRef.current = true;
     setFieldErrors({});
     const payload = status ? { ...form, status } : form;
     if (modal === 'create') createMut.mutate(payload);
@@ -354,6 +490,7 @@ export default function ProjectsPage() {
   };
 
   const busy = createMut.isPending || updateMut.isPending;
+  const activeCoverPreview = coverPreviewUrl || (!clearCover ? form.coverImage : '');
 
   return (
     <div className="space-y-5">
@@ -426,7 +563,7 @@ export default function ProjectsPage() {
         </DndContext>
       )}
 
-      <Modal open={!!modal} onClose={() => setModal(null)} title={modal === 'create' ? 'Add Project' : 'Edit Project'} size="xl">
+      <Modal open={!!modal} onClose={() => { if (!busy) setModal(null); }} title={modal === 'create' ? 'Add Project' : 'Edit Project'} size="xl">
         <div className="space-y-5">
           <section className="grid gap-3 md:grid-cols-2">
             <Input
@@ -489,34 +626,149 @@ export default function ProjectsPage() {
           </section>
 
           <section className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <label className="text-xs font-medium uppercase tracking-wider" style={{ color: 'var(--text-3)' }}>Cover Image</label>
+            {/* Cover Image with Preview */}
+            <div className="space-y-2.5">
+              <label className="text-xs font-medium uppercase tracking-wider flex items-center gap-1.5" style={{ color: 'var(--text-3)' }}>
+                <ImageIcon size={13} /> Cover Image
+              </label>
+
+              {activeCoverPreview && (
+                <div className="relative rounded-lg overflow-hidden border border-[var(--border)] bg-[var(--bg-2)]">
+                  {brokenUrls[activeCoverPreview] ? (
+                    <div className="w-full h-36 flex flex-col items-center justify-center gap-1 px-4 text-center text-xs text-amber-300">
+                      <span>Previous file missing (404) — upload a replacement below</span>
+                    </div>
+                  ) : (
+                    <img
+                      src={activeCoverPreview}
+                      alt="Cover preview"
+                      onError={() => setBrokenUrls((b) => ({ ...b, [activeCoverPreview]: true }))}
+                      className="w-full h-36 object-cover"
+                    />
+                  )}
+                  <div className="flex items-center justify-between px-2.5 py-1.5 text-[11px]" style={{ background: 'var(--bg-3)', color: 'var(--text-2)' }}>
+                    <span className="truncate">
+                      {coverFile ? `New: ${coverFile.name}` : brokenUrls[activeCoverPreview] ? 'Expired local upload' : 'Existing image (reused unless replaced)'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (coverFile) {
+                          setCoverFile(null);
+                          if (coverInputRef.current) coverInputRef.current.value = '';
+                        } else {
+                          setForm((f) => ({ ...f, coverImage: '' }));
+                          setClearCover(true);
+                        }
+                      }}
+                      className="text-red-400 hover:underline ml-2 flex-shrink-0"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <label className="flex items-center gap-2 px-3 py-2.5 rounded-lg cursor-pointer" style={{ background: 'var(--bg-2)', border: '1px solid var(--border)', color: 'var(--text-2)' }}>
                 <Upload size={14} />
-                <span className="text-sm">{coverFile ? coverFile.name : 'Upload cover image'}</span>
-                <input type="file" accept="image/*" className="hidden" onChange={e => setCoverFile(e.target.files?.[0] ?? null)} />
+                <span className="text-sm truncate">{coverFile ? coverFile.name : activeCoverPreview ? 'Replace cover image' : 'Upload cover image'}</span>
+                <input
+                  ref={coverInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                  className="hidden"
+                  onChange={e => handleCoverFileSelect(e.target.files?.[0] ?? null)}
+                />
               </label>
-              <Input label="Or Cover URL" id="project-cover-url" value={form.coverImage} onChange={e => setForm(f => ({ ...f, coverImage: e.target.value }))} placeholder="https://res.cloudinary.com/..." />
+              <Input
+                label="Or Cover URL"
+                id="project-cover-url"
+                value={form.coverImage}
+                onChange={e => {
+                  setClearCover(false);
+                  setForm(f => ({ ...f, coverImage: e.target.value }));
+                }}
+                placeholder="https://res.cloudinary.com/..."
+              />
             </div>
-            <div className="space-y-2">
-              <label className="text-xs font-medium uppercase tracking-wider" style={{ color: 'var(--text-3)' }}>Gallery Images</label>
+
+            {/* Gallery Images with Preview */}
+            <div className="space-y-2.5">
+              <label className="text-xs font-medium uppercase tracking-wider flex items-center gap-1.5" style={{ color: 'var(--text-3)' }}>
+                <ImageIcon size={13} /> Gallery Images
+              </label>
               <label className="flex items-center gap-2 px-3 py-2.5 rounded-lg cursor-pointer" style={{ background: 'var(--bg-2)', border: '1px solid var(--border)', color: 'var(--text-2)' }}>
                 <Upload size={14} />
-                <span className="text-sm">{galleryFiles.length ? `${galleryFiles.length} selected` : 'Upload gallery images'}</span>
-                <input type="file" accept="image/*" multiple className="hidden" onChange={e => setGalleryFiles(Array.from(e.target.files ?? []))} />
+                <span className="text-sm">{galleryFiles.length ? `${galleryFiles.length} new selected` : 'Add gallery images'}</span>
+                <input
+                  ref={galleryInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                  multiple
+                  className="hidden"
+                  onChange={e => handleGalleryFileSelect(Array.from(e.target.files ?? []))}
+                />
               </label>
-              {form.gallery.length > 0 && (
-                <div className="grid gap-2">
+
+              {(form.gallery.length > 0 || galleryPreviewUrls.length > 0) && (
+                <div className="grid grid-cols-3 gap-2">
                   {form.gallery.map((url, index) => (
-                    <div key={url} className="flex items-center gap-2 text-xs">
-                      <span className="truncate flex-1" style={{ color: 'var(--text-3)' }}>{url}</span>
-                      <button onClick={() => setForm(f => ({ ...f, gallery: f.gallery.filter((_, i) => i !== index) }))} style={{ color: 'var(--red)' }}>Remove</button>
+                    <div key={`${url}-${index}`} className="relative group rounded-lg overflow-hidden border border-[var(--border)] bg-[var(--bg-2)]">
+                      {brokenUrls[url] ? (
+                        <div className="w-full h-16 flex items-center justify-center px-1 text-center text-[10px] text-amber-300">
+                          Missing (404)
+                        </div>
+                      ) : (
+                        <img
+                          src={url}
+                          alt=""
+                          onError={() => setBrokenUrls((b) => ({ ...b, [url]: true }))}
+                          className="w-full h-16 object-cover"
+                        />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setForm(f => ({ ...f, gallery: f.gallery.filter((_, i) => i !== index) }))}
+                        className="absolute top-1 right-1 p-0.5 rounded bg-black/75 text-red-400 hover:text-red-300"
+                        aria-label="Remove existing gallery image"
+                      >
+                        <X size={12} />
+                      </button>
+                    </div>
+                  ))}
+                  {galleryPreviewUrls.map((item, index) => (
+                    <div key={item.url} className="relative group rounded-lg overflow-hidden border border-[var(--accent)] bg-[var(--bg-2)]">
+                      <img src={item.url} alt="" className="w-full h-16 object-cover" />
+                      <span className="absolute bottom-0.5 left-1 text-[9px] px-1 rounded bg-black/75 text-sky-300">New</span>
+                      <button
+                        type="button"
+                        onClick={() => setGalleryFiles(files => files.filter((_, i) => i !== index))}
+                        className="absolute top-1 right-1 p-0.5 rounded bg-black/75 text-red-400 hover:text-red-300"
+                        aria-label="Remove selected gallery file"
+                      >
+                        <X size={12} />
+                      </button>
                     </div>
                   ))}
                 </div>
               )}
             </div>
           </section>
+
+          {uploadStatus && (
+            <div className="space-y-1.5 p-3 rounded-lg border border-[var(--border)]" style={{ background: 'var(--bg-2)' }}>
+              <div className="flex justify-between text-xs" style={{ color: 'var(--text-2)' }}>
+                <span className="truncate">{uploadStatus.label}</span>
+                <span>{uploadStatus.progress}%</span>
+              </div>
+              <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--bg-3)' }}>
+                <div
+                  className="h-full transition-all duration-150"
+                  style={{ width: `${uploadStatus.progress}%`, background: 'var(--accent)' }}
+                />
+              </div>
+            </div>
+          )}
 
           <section className="grid gap-4 md:grid-cols-2">
             <TagInput label="Tech Stack" tags={form.techStack} onChange={techStack => setForm(f => ({ ...f, techStack }))} placeholder="React, Node.js" />
@@ -542,7 +794,7 @@ export default function ProjectsPage() {
           </label>
 
           <div className="flex flex-wrap gap-3 justify-end pt-2">
-            <Button variant="ghost" onClick={() => setModal(null)}>Cancel</Button>
+            <Button variant="ghost" onClick={() => setModal(null)} disabled={busy}>Cancel</Button>
             <Button variant="outline" onClick={() => save('draft')} loading={busy}>Save Draft</Button>
             <Button onClick={() => save('published')} loading={busy}>Publish</Button>
             <Button onClick={() => save()} loading={busy}>Save Project</Button>

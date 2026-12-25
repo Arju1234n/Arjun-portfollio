@@ -25,13 +25,18 @@ export default function Resume() {
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
   const activeResume = resumes.find((r) => r.isActive) ?? resumes[0];
-  const resumeUrl = activeResume?.fileUrl || profile.resumeUrl || '';
+  const resumeUrl = activeResume?._id
+    ? `${API_BASE_URL}/resume/file?v=${activeResume.version}`
+    : profile.resumeUrl || '';
+  const downloadUrl = activeResume?._id
+    ? `${API_BASE_URL}/resume/file?download=1&v=${activeResume.version}`
+    : profile.resumeUrl || '';
   const resumeName = activeResume?.fileName || '';
   const hasResume = Boolean(resumeUrl);
 
   const handleDownload = async () => {
     setDownloadError(null);
-    if (!resumeUrl) {
+    if (!downloadUrl) {
       setDownloadError('No resume PDF has been uploaded yet.');
       return;
     }
@@ -43,13 +48,13 @@ export default function Resume() {
         }).catch(() => {});
       }
 
-      const res = await fetch(resumeUrl, { method: 'HEAD' }).catch(() => null);
+      const res = await fetch(downloadUrl, { method: 'HEAD' }).catch(() => null);
       if (res && !res.ok) {
         throw new Error('Resume file could not be retrieved.');
       }
 
       const link = document.createElement('a');
-      link.href = resumeUrl;
+      link.href = downloadUrl;
       if (resumeName) link.download = resumeName;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';

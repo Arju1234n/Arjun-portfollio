@@ -9,7 +9,9 @@ export interface IProject extends Document {
   status: 'draft' | 'published' | 'archived';
   featured: boolean;
   coverImage?: string;
+  coverImagePublicId?: string;
   gallery: string[];
+  galleryPublicIds?: string[];
   demoVideo?: string;
   architectureDiagram?: string;
   githubUrl?: string;
@@ -40,7 +42,9 @@ const projectSchema = new Schema<IProject>(
     status:           { type: String, enum: ['draft', 'published', 'archived'], default: 'draft' },
     featured:         { type: Boolean, default: false },
     coverImage:       { type: String },
+    coverImagePublicId: { type: String },
     gallery:          { type: [String], default: [] },
+    galleryPublicIds: { type: [String], default: [] },
     demoVideo:        { type: String },
     architectureDiagram: { type: String },
     githubUrl:        { type: String },
